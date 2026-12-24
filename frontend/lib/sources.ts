@@ -6,6 +6,16 @@ export function paperUrl(paperId: string): string | null {
   return /^PMC\d+$/.test(paperId) ? `https://pmc.ncbi.nlm.nih.gov/articles/${paperId}/` : null;
 }
 
+// Titles can be missing or empty, e.g. when a PDF's first line didn't parse.
+export function paperTitle(c: Citation): string {
+  return c.paper_title || c.paper_id;
+}
+
+// Where in the paper the source sits: "Figure 3", or the section name.
+export function sourcePlace(c: Citation): string {
+  return c.figure_label || c.section || (c.modality === "figure" ? "Figure" : "Passage");
+}
+
 function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }

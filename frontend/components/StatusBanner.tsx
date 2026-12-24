@@ -37,7 +37,7 @@ export function StatusBanner({
   if (response.backend === "demo") {
     return (
       <div role="note" className={styles.banner}>
-        <p>This is demo data. The paper below is synthetic and isn&apos;t real research.</p>
+        <p>This is demo data. The paper is synthetic and isn&apos;t real research.</p>
       </div>
     );
   }

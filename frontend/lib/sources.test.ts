@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeEvidence, paperUrl } from "./sources";
+import { describeEvidence, paperTitle, paperUrl, sourcePlace } from "./sources";
 import type { Citation } from "./types";
 
 const cite = (modality: "text" | "figure", paper_id: string, source_id: string): Citation => ({
@@ -24,5 +24,15 @@ describe("describeEvidence", () => {
   });
   it("leaves out a kind with no sources", () => {
     expect(describeEvidence([cite("figure", "A", "1")])).toBe("1 figure from 1 paper");
+  });
+});
+
+describe("paperTitle and sourcePlace", () => {
+  it("fall back when the paper has no title or the source has no label", () => {
+    const c = cite("figure", "PMC1", "1");
+    expect(paperTitle({ ...c, paper_title: "" })).toBe("PMC1");
+    expect(paperTitle({ ...c, paper_title: "A paper" })).toBe("A paper");
+    expect(sourcePlace(c)).toBe("Figure");
+    expect(sourcePlace({ ...c, section: "Results", figure_label: "Figure 3" })).toBe("Figure 3");
   });
 });

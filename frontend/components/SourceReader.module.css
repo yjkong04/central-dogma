@@ -1,0 +1,18 @@
+.reader { min-width: 0; padding: 20px 20px 32px; border-top: 1px solid var(--border); }
+.bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.numbers { display: flex; flex-wrap: wrap; gap: 6px; }
+.number { min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 3px; background: none; color: inherit; font-size: 0.875rem; cursor: pointer; }
+.number:hover { background: var(--accent-weak); }
+.number[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.count { flex: none; margin: 0; font-size: 0.875rem; line-height: 36px; color: var(--muted); }
+.paper { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.place { margin: 4px 0 0; font-size: 0.9375rem; color: var(--muted); }
+.paperId { margin-left: 12px; }
+.imageLink { display: block; margin-top: 16px; }
+.image { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: 1px solid var(--border); background: #ffffff; }
+.snippet { margin: 16px 0; max-width: 65ch; font-family: var(--serif); font-size: 1rem; line-height: 1.65; overflow-wrap: break-word; }
+.back { display: block; margin-top: 20px; min-height: 40px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 4px; background: none; color: inherit; font-size: 0.9375rem; cursor: pointer; }
+@media (min-width: 760px) {
+  .reader { overflow-y: auto; border-top: none; border-left: 1px solid var(--border); padding: 20px 26px 32px; }
+  .back { display: none; }
+}

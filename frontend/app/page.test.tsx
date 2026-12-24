@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import Page from "./page";
 import * as api from "@/lib/api";
 import answeredMarkers from "@/fixtures/answered_markers.json";
@@ -8,55 +8,74 @@ import type { AskResponse } from "@/lib/types";
 
 beforeEach(() => vi.restoreAllMocks());
 
+const Q = "what does the figure show about dose";
+
 function ask(q: string) {
   fireEvent.change(screen.getByLabelText("Your question"), { target: { value: q } });
-  fireEvent.click(screen.getByRole("button", { name: /ask/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
 }
+const reader = () => screen.findByRole("complementary", { name: "Sources" });
+const questions = () => within(screen.getByRole("navigation", { name: "Your questions" }));
 
 describe("Page", () => {
   it("shows seeded example questions before any ask", () => {
     render(<Page />);
     expect(screen.getByText(/PD-1\/PD-L1 immunotherapy/i)).toBeInTheDocument();
   });
-  it("renders the answer and evidence panel on success", async () => {
+  it("opens the first source beside the answer", async () => {
     vi.spyOn(api, "ask").mockResolvedValue(answeredMarkers as AskResponse);
     render(<Page />);
-    ask("what does the figure show about dose");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Source 1: Results" })).toBeInTheDocument());
-    expect(screen.getByRole("heading", { name: "Sources" })).toBeInTheDocument();
+    ask(Q);
+    expect(within(await reader()).getByText("Source 1 of 2")).toBeInTheDocument();
   });
-  it("shows the refusal banner when refused", async () => {
+  it("opens a source in the reader when its citation is clicked", async () => {
+    vi.spyOn(api, "ask").mockResolvedValue(answeredMarkers as AskResponse);
+    render(<Page />);
+    ask(Q);
+    fireEvent.click(await screen.findByRole("button", { name: "Open source 2, Figure 3" }));
+    expect(within(await reader()).getByText("Source 2 of 2")).toBeInTheDocument();
+  });
+  it("explains a refusal and shows no reader", async () => {
     vi.spyOn(api, "ask").mockResolvedValue(refused as AskResponse);
     render(<Page />);
     ask("what is the airspeed of a swallow");
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/don't support an answer/i));
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
-  it("shows an error banner when the client throws", async () => {
-    vi.spyOn(api, "ask").mockRejectedValue(new Error("couldn't reach the API"));
+  it("retries a failed question in place", async () => {
+    vi.spyOn(api, "ask")
+      .mockRejectedValueOnce(new Error("couldn't reach the API"))
+      .mockResolvedValueOnce(answeredMarkers as AskResponse);
     render(<Page />);
-    ask("what does the figure show about dose");
+    ask(Q);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("couldn't reach the API"));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await reader();
+    expect(questions().getAllByRole("button")).toHaveLength(1);
   });
-  it("highlights the source card when its inline marker is clicked", async () => {
-    vi.spyOn(api, "ask").mockResolvedValue(answeredMarkers as AskResponse);
-    const { container } = render(<Page />);
-    ask("what does the figure show about dose");
-    const marker = await screen.findByRole("button", { name: "Source 1: Results" });
-    fireEvent.click(marker);
-    await waitFor(() =>
-      expect(
-        container.querySelector('[data-source-id="DEMO-0001:c2"]')
-      ).toHaveAttribute("data-active", "true")
-    );
+  it("keeps earlier questions and returns to them without asking again", async () => {
+    const spy = vi.spyOn(api, "ask")
+      .mockResolvedValueOnce(answeredMarkers as AskResponse)
+      .mockResolvedValueOnce(refused as AskResponse);
+    render(<Page />);
+    ask(Q);
+    await reader();
+    ask("what is the airspeed of a swallow");
+    await screen.findByText(/don't support an answer/i);
+    fireEvent.click(questions().getByRole("button", { name: Q }));
+    await reader();
+    expect(spy).toHaveBeenCalledTimes(2);
   });
-  it("returns to the start page and drops a late reply", async () => {
+  it("files a late answer under its own question", async () => {
     let finish: (r: AskResponse) => void = () => {};
     vi.spyOn(api, "ask").mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     render(<Page />);
-    ask("what does the figure show about dose");
-    fireEvent.click(screen.getByRole("button", { name: "Central Dogma" }));
+    ask(Q);
+    fireEvent.click(screen.getByRole("button", { name: "New question" }));
     await act(async () => finish(answeredMarkers as AskResponse));
     expect(screen.getByText("Example questions")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Sources" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    fireEvent.click(questions().getByRole("button", { name: Q }));
+    await reader();
   });
 });

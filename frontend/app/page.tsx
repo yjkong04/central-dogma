@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import { ask } from "@/lib/api";
-import { tokenizeAnswer } from "@/lib/citations";
 import type { AskResponse } from "@/lib/types";
 import { AskBar } from "@/components/AskBar";
 import { AnswerView } from "@/components/AnswerView";
-import { EvidencePanel } from "@/components/EvidencePanel";
 import { LoadingState } from "@/components/LoadingState";
+import { Sidebar } from "@/components/Sidebar";
+import { SourceReader } from "@/components/SourceReader";
 import { StatusBanner } from "@/components/StatusBanner";
 import styles from "./page.module.css";
 
@@ -19,91 +19,97 @@ const EXAMPLES = [
   "How does the radiomics-habitat model make its preoperative prediction?",
 ];
 
-function scrollTo(selector: string) {
-  document.querySelector(selector)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+// One question from this visit. It is loading until it has a response or an error.
+interface Entry {
+  id: number;
+  question: string;
+  response: AskResponse | null;
+  error: string | null;
+  /** The source open in the reader. */
+  sourceId: string | null;
 }
 
 export default function Page() {
   const [draft, setDraft] = useState("");
-  const [asked, setAsked] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [response, setResponse] = useState<AskResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [activeSourceIds, setActiveSourceIds] = useState<string[]>([]);
-  // Identifies the latest request, so a reply that arrives after the reader
-  // went back to the start page is dropped.
-  const latest = useRef(0);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const nextId = useRef(1);
+  const readerRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const answerRef = useRef<HTMLHeadingElement>(null);
 
-  function reset() {
-    latest.current += 1;
-    setAsked(null);
-    setDraft("");
-    setLoading(false);
-    setResponse(null);
-    setError(null);
-    setActiveSourceIds([]);
+  const entry = entries.find((e) => e.id === selectedId) ?? null;
+  const busy = entries.some((e) => !e.response && !e.error);
+  const loading = entry !== null && !entry.response && !entry.error;
+  const answered = entry?.response?.status === "answered" ? entry.response : null;
+
+  function update(id: number, change: Partial<Entry>) {
+    setEntries((all) => all.map((e) => (e.id === id ? { ...e, ...change } : e)));
   }
 
-  async function run(question: string) {
-    const id = ++latest.current;
-    setDraft(question);
-    setAsked(question);
-    setLoading(true);
-    setError(null);
-    setResponse(null);
-    setActiveSourceIds([]);
+  async function load(id: number, question: string) {
     try {
-      const res = await ask({ question });
-      if (id === latest.current) setResponse(res);
+      const response = await ask({ question });
+      update(id, { response, sourceId: response.citations[0]?.source_id ?? null });
     } catch (e) {
-      if (id === latest.current) setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
-    } finally {
-      if (id === latest.current) setLoading(false);
+      update(id, { error: e instanceof Error ? e.message : "Something went wrong. Try again." });
     }
   }
 
-  function showSources(ids: string[]) {
-    setActiveSourceIds(ids);
-    if (ids[0]) scrollTo(`[data-source-id="${ids[0]}"]`);
-  }
-  function showInAnswer(sid: string) {
-    setActiveSourceIds([sid]);
-    scrollTo(`[data-source-ids~="${sid}"]`);
+  // Start each screen at its top: the pane scrolls on wide screens, the page on phones.
+  function select(id: number | null) {
+    setSelectedId(id);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
   }
 
-  const askBar = <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={loading} />;
-  const citedIds =
-    response?.status === "answered"
-      ? tokenizeAnswer(response.answer, response.citations).flatMap((t) =>
-          t.kind === "marker" ? t.sourceIds : []
-        )
-      : [];
+  function run(question: string) {
+    const id = nextId.current++;
+    setEntries((all) => [{ id, question, response: null, error: null, sourceId: null }, ...all]);
+    select(id);
+    setDraft("");
+    void load(id, question);
+  }
+
+  function retry(e: Entry) {
+    update(e.id, { error: null });
+    void load(e.id, e.question);
+  }
+
+  function openSource(sourceId: string) {
+    if (!entry) return;
+    update(entry.id, { sourceId });
+    // Where the reader sits below the answer, bring it into view.
+    if (window.matchMedia?.("(max-width: 759px)").matches) {
+      readerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <button type="button" className={styles.wordmark} onClick={reset}>
-            Central Dogma
-          </button>
-        </div>
-      </header>
+    <div className={styles.app}>
+      <Sidebar
+        entries={entries}
+        selectedId={selectedId}
+        citations={answered?.citations ?? []}
+        onSelect={select}
+        onNew={() => select(null)}
+        onOpenSource={openSource}
+      />
 
-      <main className={styles.main}>
-        {asked === null ? (
+      <main ref={mainRef} className={styles.main} data-reader={answered !== null}>
+        {entry === null ? (
           <div className={styles.home}>
-            <h1 className={styles.title}>Answers from research papers, with sources you can check</h1>
+            <h1 className={styles.title}>What do you want to find in the papers?</h1>
             <p className={styles.intro}>
-              Ask a question about the biomedical papers in this collection. Each answer comes with the
-              passages and figures it draws on. If the papers don&apos;t support an answer, you&apos;ll be
-              told so.
+              The answer appears next to the passages and figures it draws on, so you can read both
+              together. If the papers don&apos;t support an answer, you&apos;ll be told so.
             </p>
-            {askBar}
+            <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={busy} placeholder="Ask about the papers" />
             <h2 className={styles.examplesTitle}>Example questions</h2>
             <ul className={styles.examples}>
               {EXAMPLES.map((ex) => (
                 <li key={ex}>
-                  <button type="button" className={styles.example} onClick={() => run(ex)}>
+                  <button type="button" className={styles.example} disabled={busy} onClick={() => run(ex)}>
                     {ex}
                   </button>
                 </li>
@@ -111,40 +117,41 @@ export default function Page() {
             </ul>
           </div>
         ) : (
-          <>
-            {askBar}
+          <div className={styles.answerPane}>
             <section className={styles.result} aria-busy={loading}>
-              <h1 className={styles.question}>{asked}</h1>
-              {loading && <LoadingState />}
-              <StatusBanner response={response} error={error} onRetry={() => run(asked)} />
-              {response?.status === "answered" && (
-                <div className={styles.split}>
-                  <AnswerView
-                    answer={response.answer}
-                    citations={response.citations}
-                    activeSourceIds={activeSourceIds}
-                    onHoverSources={setActiveSourceIds}
-                    onSelectSources={showSources}
-                  />
-                  <EvidencePanel
-                    citations={response.citations}
-                    activeSourceIds={activeSourceIds}
-                    citedIds={citedIds}
-                    onShowInAnswer={showInAnswer}
-                  />
-                </div>
+              <h1 ref={answerRef} className={styles.question}>
+                {entry.question}
+              </h1>
+              {loading && <LoadingState key={entry.id} />}
+              <StatusBanner response={entry.response} error={entry.error} onRetry={() => retry(entry)} />
+              {answered && (
+                <AnswerView
+                  answer={answered.answer}
+                  citations={answered.citations}
+                  activeSourceId={entry.sourceId}
+                  onOpenSource={openSource}
+                />
               )}
             </section>
-          </>
+            <div className={styles.dock}>
+              <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={busy} placeholder="Ask another question" />
+              <p className={styles.caveat}>
+                AI-written answers can be wrong. Check the source before relying on one.
+              </p>
+            </div>
+          </div>
         )}
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <p>Answers are written by software and can be wrong. Check the cited source before relying on one.</p>
-          <a href="https://github.com/yjkong04/central-dogma">Source code</a>
-        </div>
-      </footer>
+      {answered && entry && (
+        <SourceReader
+          ref={readerRef}
+          citations={answered.citations}
+          activeSourceId={entry.sourceId}
+          onOpenSource={(id) => update(entry.id, { sourceId: id })}
+          onBackToAnswer={() => answerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })}
+        />
+      )}
     </div>
   );
 }

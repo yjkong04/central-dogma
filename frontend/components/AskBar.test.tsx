@@ -5,7 +5,7 @@ import { AskBar } from "./AskBar";
 
 function Harness({ onAsk, disabled = false }: { onAsk: (q: string) => void; disabled?: boolean }) {
   const [value, setValue] = useState("");
-  return <AskBar value={value} onChange={setValue} onAsk={onAsk} disabled={disabled} />;
+  return <AskBar value={value} onChange={setValue} onAsk={onAsk} disabled={disabled} placeholder="Ask" />;
 }
 
 function type(value: string) {

@@ -5,11 +5,13 @@ export function AskBar({
   onChange,
   onAsk,
   disabled,
+  placeholder,
 }: {
   value: string;
   onChange: (question: string) => void;
   onAsk: (question: string) => void;
   disabled: boolean;
+  placeholder: string;
 }) {
   const question = value.trim();
   const ready = question.length >= 3 && !disabled;
@@ -27,7 +29,7 @@ export function AskBar({
         aria-label="Your question"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Ask about the papers"
+        placeholder={placeholder}
         enterKeyHint="search"
       />
       <button className={styles.button} type="submit" disabled={!ready}>

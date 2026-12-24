@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     demo_corpus_path: str = "api/data/demo_corpus.json"
     allowed_origins: str = "*"  # comma-separated CORS origins for the public demo
     demo_daily_cap: int = 500   # best-effort per-container /ask cap
+    # Hard monthly caps, counted in DynamoDB (batches_table). 0 = no cap, for
+    # running without AWS; deploy/template.yaml sets both.
+    ask_monthly_cap: int = 0
+    paper_monthly_cap: int = 0
 
     # Aurora Serverless v2 + pgvector via the RDS Data API (Week 2 serverless variant).
     aurora_cluster_arn: str = ""

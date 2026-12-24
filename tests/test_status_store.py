@@ -153,3 +153,25 @@ def test_mark_batch_failed_sets_state_and_error(tables):
     ss.mark_batch_failed("b1", "bad zip")
     assert batches.items[("b1",)]["state"] == "failed"
     assert batches.items[("b1",)]["error"] == "bad zip"
+
+
+def test_monthly_cap_counts_amounts_and_resets_with_the_month(tables):
+    from datetime import datetime, timezone
+    dec, jan = datetime(2026, 12, 31, tzinfo=timezone.utc), datetime(2027, 1, 1, tzinfo=timezone.utc)
+    assert ss.reserve_monthly("paper", 4, 5, now=dec)
+    assert not ss.reserve_monthly("paper", 2, 5, now=dec)  # 6 would pass the cap
+    assert ss.reserve_monthly("paper", 1, 5, now=dec)      # exactly at the cap
+    assert not ss.reserve_monthly("paper", 1, 5, now=dec)
+    assert ss.reserve_monthly("ask", 1, 5, now=dec)        # counted separately
+    assert ss.reserve_monthly("paper", 5, 5, now=jan)
+
+
+def test_first_reservation_cannot_be_larger_than_the_cap(tables):
+    from datetime import datetime, timezone
+    assert not ss.reserve_monthly("paper", 6, 5, now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+
+def test_monthly_cap_of_zero_is_off_and_needs_no_table(monkeypatch):
+    from datetime import datetime, timezone
+    monkeypatch.setattr(ss, "_table", lambda name: pytest.fail("touched DynamoDB"))
+    assert ss.reserve_monthly("ask", 1, 0, now=datetime(2026, 12, 1, tzinfo=timezone.utc))

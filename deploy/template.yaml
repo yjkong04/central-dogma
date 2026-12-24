@@ -10,6 +10,22 @@ Parameters:
     Type: String
     Default: file
     AllowedValues: [file, aurora, demo, pgvector]
+  MonthlyQuestionCap:
+    Type: Number
+    Default: 300
+  MonthlyPaperCap:
+    Type: Number
+    Default: 100
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Gets an email when the account's monthly spend nears AlertAmount. Empty for no alert.
+  AlertAmount:
+    Type: Number
+    Default: 5
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Globals:
   Function:
@@ -17,6 +33,23 @@ Globals:
     MemorySize: 1024
 
 Resources:
+  # AWS updates billing data about once a day, so this warns late. The monthly
+  # caps are what limit spending.
+  SpendAlert:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-spend"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref AlertAmount, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [ { SubscriptionType: EMAIL, Address: !Ref AlertEmail } ]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [ { SubscriptionType: EMAIL, Address: !Ref AlertEmail } ]
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -30,6 +63,7 @@ Resources:
           CENTRALDOGMA_EMBEDDING_DIM: "1024"
           CENTRALDOGMA_GENERATOR: bedrock
           CENTRALDOGMA_ALLOWED_ORIGINS: !Ref AllowedOrigin
+          CENTRALDOGMA_ASK_MONTHLY_CAP: !Ref MonthlyQuestionCap
           CENTRALDOGMA_AWS_REGION: !Ref AWS::Region
           CENTRALDOGMA_AURORA_CLUSTER_ARN: !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:cluster:${AuroraCluster}'
           CENTRALDOGMA_AURORA_SECRET_ARN: !Ref DbSecret
@@ -109,7 +143,9 @@ Resources:
       VisibilityTimeout: 2700            # 3x the worker's 900s Timeout -- SQS's visibility clock starts at ReceiveMessage, not invoke, so a near-deadline invocation needs real headroom before redelivery
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt IngestDlq.Arn
-        maxReceiveCount: 3
+        # One attempt. A retry repeats up to 15 minutes of compute, and the paper
+        # is already marked failed, so nobody would see it succeed.
+        maxReceiveCount: 1
 
   DispatcherFunction:
     Type: AWS::Serverless::Function
@@ -123,6 +159,7 @@ Resources:
         Variables:
           CENTRALDOGMA_AWS_REGION: !Ref AWS::Region
           CENTRALDOGMA_UPLOADS_QUEUE_URL: !Ref IngestQueue
+          CENTRALDOGMA_PAPER_MONTHLY_CAP: !Ref MonthlyPaperCap
           CENTRALDOGMA_BATCHES_TABLE: !Ref BatchesTable
           CENTRALDOGMA_PAPERS_TABLE: !Ref PapersTable
       Policies:

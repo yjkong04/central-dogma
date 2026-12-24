@@ -30,6 +30,10 @@ class FakeSqs:
 class RecordingStore:
     def __init__(self):
         self.papers, self.totals, self.failed = [], [], []
+        self.reserved, self.room = [], True
+    def reserve_monthly(self, kind, amount, cap, *, now):
+        self.reserved.append((kind, amount, cap))
+        return self.room
     def put_paper(self, batch_id, paper_id, filename, state="pending"):
         self.papers.append((batch_id, paper_id, filename))
     def batch_filename(self, batch_id):
@@ -105,3 +109,16 @@ def test_corrupt_zip_marks_batch_failed_and_sends_nothing(wired, monkeypatch):
     disp.handler(_event("uploads/BX.zip"), None)
     assert store.failed and store.failed[0][0] == "BX"
     assert sqs.sent == [] and s3.puts == []
+
+
+def test_batch_past_the_monthly_paper_cap_is_refused_whole(wired, monkeypatch):
+    store, sqs = wired
+    store.room = False
+    monkeypatch.setenv("CENTRALDOGMA_PAPER_MONTHLY_CAP", "100")
+    get_settings.cache_clear()
+    s3 = FakeS3(_zip({"a.pdf": b"A", "b.pdf": b"B"}))
+    monkeypatch.setattr(disp, "_s3", lambda: s3)
+    disp.handler(_event("uploads/B9.zip"), None)
+    assert store.reserved == [("paper", 2, 100)]
+    assert sqs.sent == [] and s3.puts == []
+    assert "limit on papers for the month" in store.failed[0][1]

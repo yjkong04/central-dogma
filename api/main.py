@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from botocore.exceptions import ClientError
@@ -22,7 +22,7 @@ from .schemas import (
 )
 from .store import DemoStore, PgVectorStore, Store
 from .store_aurora import StoreUnavailable
-from . import uploads
+from . import status_store, uploads
 from .uploads import BatchNotFound, UploadCapReached, UploadsDisabled
 
 logger = logging.getLogger("centraldogma.api")
@@ -138,6 +138,9 @@ def health() -> HealthResponse:
 
 @app.post("/ask", response_model=AskResponse)
 def ask(req: AskRequest) -> AskResponse:
+    cap = get_settings().ask_monthly_cap
+    if not status_store.reserve_monthly("ask", 1, cap, now=datetime.now(timezone.utc)):
+        raise HTTPException(429, "This site has reached its question limit for the month.")
     return answer_question(req, _store, _generator)
 
 

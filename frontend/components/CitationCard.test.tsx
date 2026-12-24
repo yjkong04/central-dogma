@@ -40,6 +40,10 @@ describe("CitationCard", () => {
     expect(screen.getByRole("heading", { name: "P" })).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+  it("falls back to the paper id when the title is empty", () => {
+    render(<CitationCard citation={{ ...figure(null), paper_title: "" }} number={1} active={false} />);
+    expect(screen.getByRole("heading", { name: "P" })).toBeInTheDocument();
+  });
   it("does not show the raw retrieval score", () => {
     render(<CitationCard citation={figure(null)} number={1} active={false} />);
     expect(screen.queryByText(/0\.79/)).not.toBeInTheDocument();

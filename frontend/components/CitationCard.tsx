@@ -25,7 +25,7 @@ export function CitationCard({
       ? citation.image_uri
       : null;
   const url = paperUrl(citation.paper_id);
-  const title = citation.paper_title ?? citation.paper_id;
+  const title = citation.paper_title || citation.paper_id;
   const long = citation.snippet.length > LONG_SNIPPET;
   const place = citation.figure_label ?? citation.section ?? (citation.modality === "figure" ? "Figure" : "Passage");
   return (

@@ -26,6 +26,7 @@ def store_and_conn():
 
     from api.config import get_settings
     from api.embeddings import build_embedder
+    from api.status_store import upload_paper_id
     from api.store import PgVectorStore
     from ingest.chunk import Chunk
     from ingest.index import write_paper
@@ -35,18 +36,21 @@ def store_and_conn():
     embedder = build_embedder("hashing", s.embedding_model, s.embedding_dim)
     conn = psycopg.connect(s.database_url, autocommit=True)
 
-    paper = ParsedPaper(paper_id="TEST0001", title="Test paper", sections=[], figures=[])
-    chunks = [
-        Chunk("TEST0001:c0", "TEST0001", "text", "Methods", "dose response viability assay", ord=0),
-        Chunk("TEST0001:c1", "TEST0001", "text", "Results", "response plateaued at high dose", ord=1),
-        Chunk("TEST0001:fig0", "TEST0001", "figure", None, "dose response curve", figure_label="Figure 1", ord=2),
-    ]
-    write_paper(conn, paper, chunks, embedder)
+    papers = ["TEST0001", upload_paper_id("test", 0)]
+    for pid in papers:
+        chunks = [
+            Chunk(f"{pid}:c0", pid, "text", "Methods", "dose response viability assay", ord=0),
+            Chunk(f"{pid}:c1", pid, "text", "Results", "response plateaued at high dose", ord=1),
+            Chunk(f"{pid}:fig0", pid, "figure", None, "dose response curve",
+                  figure_label="Figure 1", ord=2),
+        ]
+        paper = ParsedPaper(paper_id=pid, title="Test paper", sections=[], figures=[])
+        write_paper(conn, paper, chunks, embedder)
 
     store = PgVectorStore(s.database_url, embedder)
     yield store
 
-    conn.execute("DELETE FROM papers WHERE paper_id = %s", ("TEST0001",))
+    conn.execute("DELETE FROM papers WHERE paper_id = ANY(%s)", (papers,))
     conn.close()
 
 
@@ -71,3 +75,13 @@ def test_search_can_be_limited_to_some_papers(store_and_conn):
         assert {h.record.paper_id for h in search(q, 5, ["TEST0001"])} == {"TEST0001"}
         assert search(q, 5, ["OTHER"]) == []
         assert search(q, 5, []) == []
+
+
+def test_uploads_are_found_only_by_id(store_and_conn):
+    from api.status_store import upload_paper_id
+
+    upload = upload_paper_id("test", 0)
+    q = "dose response viability assay"
+    for search in (store_and_conn.search_text, store_and_conn.search_figures):
+        assert upload not in {h.record.paper_id for h in search(q, 5)}
+        assert {h.record.paper_id for h in search(q, 5, [upload])} == {upload}

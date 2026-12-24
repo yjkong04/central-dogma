@@ -146,9 +146,14 @@ class PgVectorStore:
         An index scan filters only the rows it happens to visit, so it could miss
         most of a chosen paper. The "+ 0" keeps the index out of a filtered search,
         which then compares every passage of those papers.
+
+        A search that names no papers leaves out uploads, as the Aurora store does:
+        only someone who holds an upload's id may search it.
         """
         if paper_ids is None:
-            return "", "", []
+            from .status_store import UPLOAD_PAPER_PREFIX  # lazy: it imports boto3
+
+            return "AND paper_id NOT LIKE %s", "", [f"{UPLOAD_PAPER_PREFIX}%"]
         return "AND paper_id = ANY(%s)", " + 0", [paper_ids]
 
     def search_text(self, query: str, k: int,

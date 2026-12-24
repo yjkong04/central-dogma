@@ -1,31 +1,38 @@
-import { useState } from "react";
 import styles from "./AskBar.module.css";
 
 export function AskBar({
+  value,
+  onChange,
   onAsk,
-  disabled,
+  disabled = false,
+  placeholder,
 }: {
+  value: string;
+  onChange: (question: string) => void;
   onAsk: (question: string) => void;
-  disabled: boolean;
+  disabled?: boolean;
+  placeholder: string;
 }) {
-  const [q, setQ] = useState("");
-  const ready = q.trim().length >= 3;
+  const question = value.trim();
+  const ready = question.length >= 3 && !disabled;
   return (
     <form
       className={styles.bar}
+      role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onAsk(q.trim());
+        if (ready) onAsk(question);
       }}
     >
       <input
         className={styles.input}
-        aria-label="question"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Ask a question over the corpus…"
+        aria-label="Your question"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        enterKeyHint="search"
       />
-      <button className={styles.button} type="submit" disabled={disabled || !ready}>
+      <button className={styles.button} type="submit" disabled={!ready}>
         Ask
       </button>
     </form>

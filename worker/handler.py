@@ -75,7 +75,8 @@ def _ingest_one(msg: dict) -> None:
         crop_urls = store_crops(paper.paper_id, paper.figures, _s3(),
                                 s.figures_bucket, s.figures_base_url)
         text_records, figure_records = build_records(paper, chunks, embeddings, crop_urls)
-        _get_store().upsert_paper(paper.paper_id, text_records, figure_records)
+        _get_store().upsert_paper(paper.paper_id, text_records, figure_records,
+                                  title=paper.title)
         if status_store.mark_paper(batch_id, status_id, "done"):
             status_store.bump_counters(batch_id, done=1)
     except Exception as exc:

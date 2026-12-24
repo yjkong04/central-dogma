@@ -1,0 +1,8 @@
+.loading { margin-top: 12px; }
+.text { margin: 0 0 20px; font-size: 0.9375rem; color: var(--muted); }
+.lines { display: grid; gap: 14px; }
+.lines span { height: 14px; border-radius: 2px; background: var(--border); animation: pulse 1.6s ease-in-out infinite; }
+.lines span:nth-child(2) { width: 94%; }
+.lines span:nth-child(3) { width: 97%; }
+.lines span:nth-child(4) { width: 58%; }
+@keyframes pulse { 50% { opacity: 0.45; } }

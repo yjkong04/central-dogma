@@ -32,6 +32,7 @@ class Record:
     section: str | None = None
     figure_label: str | None = None
     image_uri: str | None = None  # populated for figures from Week 3
+    paper_title: str | None = None
 
 
 @dataclass
@@ -144,6 +145,7 @@ class PgVectorStore:
         rows = self._conn.execute(
             """
             SELECT chunk_id, paper_id, section, content,
+                   (SELECT title FROM papers p WHERE p.paper_id = text_chunks.paper_id) AS title,
                    1 - (embedding <=> %s) AS score
             FROM text_chunks
             WHERE embedding IS NOT NULL
@@ -160,10 +162,11 @@ class PgVectorStore:
                     modality=Modality.TEXT,
                     text=content,
                     section=section,
+                    paper_title=title,
                 ),
                 float(score),
             )
-            for chunk_id, paper_id, section, content, score in rows
+            for chunk_id, paper_id, section, content, title, score in rows
         ]
 
     def search_figures(self, query: str, k: int,
@@ -175,6 +178,7 @@ class PgVectorStore:
         rows = self._conn.execute(
             """
             SELECT figure_id, paper_id, section, figure_label, caption, image_uri,
+                   (SELECT title FROM papers p WHERE p.paper_id = figures.paper_id) AS title,
                    1 - (caption_embedding <=> %s) AS score
             FROM figures
             WHERE caption_embedding IS NOT NULL
@@ -193,10 +197,11 @@ class PgVectorStore:
                     section=section,
                     figure_label=figure_label,
                     image_uri=image_uri,
+                    paper_title=title,
                 ),
                 float(score),
             )
-            for figure_id, paper_id, section, figure_label, caption, image_uri, score in rows
+            for figure_id, paper_id, section, figure_label, caption, image_uri, title, score in rows
         ]
 
 
@@ -235,6 +240,7 @@ class FileVectorStore:
                     section=r.get("section"),
                     figure_label=r.get("figure_label"),
                     image_uri=r.get("image_uri"),
+                    paper_title=r.get("paper_title"),
                 )
             )
             vecs.append(r["embedding"])
@@ -282,9 +288,11 @@ class FileVectorStore:
 
 def _demo_records() -> list[Record]:
     pid = "DEMO-0001"
+    title = "Synthetic dose-response study (demo data)"
     return [
         Record(
             paper_id=pid,
+            paper_title=title,
             source_id=f"{pid}:c1",
             modality=Modality.TEXT,
             section="Methods",
@@ -296,6 +304,7 @@ def _demo_records() -> list[Record]:
         ),
         Record(
             paper_id=pid,
+            paper_title=title,
             source_id=f"{pid}:c2",
             modality=Modality.TEXT,
             section="Results",
@@ -307,6 +316,7 @@ def _demo_records() -> list[Record]:
         ),
         Record(
             paper_id=pid,
+            paper_title=title,
             source_id=f"{pid}:c3",
             modality=Modality.TEXT,
             section="Discussion",
@@ -317,6 +327,7 @@ def _demo_records() -> list[Record]:
         ),
         Record(
             paper_id=pid,
+            paper_title=title,
             source_id=f"{pid}:fig3",
             modality=Modality.FIGURE,
             section="Results",

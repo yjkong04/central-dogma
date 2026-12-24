@@ -27,13 +27,14 @@ def _store(fake):
 def test_search_text_builds_cosine_sql_and_maps_rows():
     fake = FakeRds([
         {"chunk_id": "A:c0", "paper_id": "A", "section": "Intro",
-         "content": "alpha", "score": 0.9},
+         "content": "alpha", "title": "Paper A", "score": 0.9},
     ])
     hits = _store(fake).search_text("alpha", k=3)
     assert len(hits) == 1
     assert hits[0].record.source_id == "A:c0"
     assert hits[0].record.paper_id == "A"
     assert hits[0].score == 0.9
+    assert hits[0].record.paper_title == "Paper A"
     sql = fake.calls[0]["sql"]
     assert "text_chunks" in sql and "<=>" in sql and "LIMIT" in sql
     # query vector passed as a cast string param, not interpolated

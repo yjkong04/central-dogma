@@ -114,6 +114,7 @@ class AuroraVectorStore:
         if paper_ids:
             where += self._filter_clause(paper_ids, params)
         sql = (f"SELECT chunk_id, paper_id, section, content, "
+               f"(SELECT title FROM papers p WHERE p.paper_id = text_chunks.paper_id) AS title, "
                f"1 - (embedding <=> :qvec::vector) AS score "
                f"FROM text_chunks WHERE {where} "
                f"ORDER BY embedding <=> :qvec::vector LIMIT :k")
@@ -121,7 +122,8 @@ class AuroraVectorStore:
         return [
             ScoredRecord(Record(paper_id=r["paper_id"], source_id=r["chunk_id"],
                                 modality=Modality.TEXT, text=r["content"],
-                                section=r.get("section")), float(r["score"]))
+                                section=r.get("section"),
+                                paper_title=r.get("title")), float(r["score"]))
             for r in rows
         ]
 
@@ -130,12 +132,18 @@ class AuroraVectorStore:
                     database=self._database, transactionId=tx)
 
     def upsert_paper(self, paper_id: str, text_records: list[dict],
-                     figure_records: list[dict]) -> None:
+                     figure_records: list[dict], title: str | None = None) -> None:
         tx = self._call_with_resume_retry(
             self._rds.begin_transaction,
             resourceArn=self._cluster_arn, secretArn=self._secret_arn,
             database=self._database)["transactionId"]
         try:
+            self._rds.execute_statement(
+                sql=("INSERT INTO papers (paper_id, title) VALUES (:pid, :title) "
+                     "ON CONFLICT (paper_id) DO UPDATE SET title = EXCLUDED.title"),
+                parameters=[{"name": "pid", "value": {"stringValue": paper_id}},
+                            self._nullable("title", title)],
+                **self._tx_args(tx))
             for table in ("text_chunks", "figures"):
                 self._rds.execute_statement(
                     sql=f"DELETE FROM {table} WHERE paper_id = :pid",
@@ -201,6 +209,7 @@ class AuroraVectorStore:
         if paper_ids:
             where += self._filter_clause(paper_ids, params)
         sql = (f"SELECT figure_id, paper_id, section, figure_label, caption, image_uri, "
+               f"(SELECT title FROM papers p WHERE p.paper_id = figures.paper_id) AS title, "
                f"1 - (caption_embedding <=> :qvec::vector) AS score "
                f"FROM figures WHERE {where} "
                f"ORDER BY caption_embedding <=> :qvec::vector LIMIT :k")
@@ -210,6 +219,7 @@ class AuroraVectorStore:
                                 modality=Modality.FIGURE, text=r["caption"],
                                 section=r.get("section"),
                                 figure_label=r.get("figure_label"),
-                                image_uri=r.get("image_uri")), float(r["score"]))
+                                image_uri=r.get("image_uri"),
+                                paper_title=r.get("title")), float(r["score"]))
             for r in rows
         ]

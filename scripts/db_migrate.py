@@ -6,6 +6,7 @@ from __future__ import annotations
 
 DDL = [
     "CREATE EXTENSION IF NOT EXISTS vector",
+    "CREATE TABLE IF NOT EXISTS papers (paper_id text PRIMARY KEY, title text)",
     ("CREATE TABLE IF NOT EXISTS text_chunks ("
      "chunk_id text PRIMARY KEY, paper_id text NOT NULL, section text, "
      "content text NOT NULL, embedding vector(1024))"),

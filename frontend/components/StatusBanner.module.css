@@ -1,4 +1,5 @@
-.banner { padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+.banner { margin: 16px 0 24px; padding: 14px 16px; border-radius: 4px; background: var(--surface); font-size: 0.9375rem; }
+.banner p { margin: 0; }
+.banner .heading { margin-bottom: 4px; font-weight: 600; font-size: 1rem; }
 .error { background: var(--danger-weak); color: var(--danger); }
-.refused { background: var(--warn-weak); color: var(--warn); }
-.answered { background: var(--accent-weak); color: var(--muted); }
+.retry { margin-top: 10px; padding: 6px 14px; border: 1px solid currentColor; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }

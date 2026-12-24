@@ -54,6 +54,7 @@ def test_text_retrieval_returns_ranked_hits(store_and_conn):
     hits = store_and_conn.search_text("dose response viability assay", 2)
     assert hits, "expected at least one text hit"
     assert hits[0].record.source_id == "TEST0001:c0"  # exact match ranks first
+    assert hits[0].record.paper_title == "Test paper"
     scores = [h.score for h in hits]
     assert scores == sorted(scores, reverse=True), "hits must be score-descending"
 
@@ -61,3 +62,4 @@ def test_text_retrieval_returns_ranked_hits(store_and_conn):
 def test_figure_retrieval_returns_figure(store_and_conn):
     figs = store_and_conn.search_figures("dose response curve", 1)
     assert figs and figs[0].record.figure_label == "Figure 1"
+    assert figs[0].record.paper_title == "Test paper"

@@ -1,4 +1,6 @@
-.answer { line-height: 1.7; font-size: 1.05rem; }
-.marker { border: none; background: var(--accent-weak); color: var(--accent); border-radius: 4px; padding: 0 4px; cursor: pointer; font: inherit; }
-.marker[data-active="true"] { outline: 2px solid var(--accent); }
-.note { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+.summary { margin: 0 0 18px; font-size: 0.9375rem; color: var(--muted); }
+.answer { margin: 0; max-width: 65ch; font-family: var(--serif); font-size: 1.125rem; line-height: 1.7; white-space: pre-line; overflow-wrap: break-word; }
+.marker { min-width: 24px; height: 24px; margin: 0 1px; padding: 0 5px; border: none; border-radius: 3px; background: var(--accent-weak); color: var(--accent); font-family: var(--sans); font-size: 0.8125rem; font-weight: 600; line-height: 24px; vertical-align: 1px; cursor: pointer; }
+.marker:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.marker[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.note { margin: 24px 0 0; max-width: 60ch; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9375rem; color: var(--muted); }

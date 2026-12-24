@@ -102,7 +102,7 @@ figures (up to 2) go to the model as one shared context, whichever papers they c
 from, each labelled with a source number and its paper's title. The model is told not
 to assume the papers are comparable, and to say when a conclusion that connects them
 is its own inference. In the response, `[n]` in `answer` is the nth entry of
-`citations`, which lists only the sources the answer cites.
+`citations`, which lists only the sources the answer cites (none, if it cites none).
 
 ### Web viewer (Next.js)
 

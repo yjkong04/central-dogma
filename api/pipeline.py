@@ -70,7 +70,8 @@ def answer_question(req: AskRequest, store: Store, generator: Generator) -> AskR
     )
 
     # Only the sources the answer cites are returned: the rest were read, but
-    # listing them would suggest that the answer rests on them.
+    # listing them would suggest that the answer rests on them. An answer that cites
+    # nothing comes back with no sources, and the viewer says so.
     answer, cited = number_citations(generator.generate(req.question, context), context)
     if not answer.strip():
         return _refused(store)

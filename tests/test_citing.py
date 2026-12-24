@@ -41,7 +41,6 @@ def test_other_bracketed_numbers_are_kept_but_are_not_citations():
     )
 
 
-def test_answer_without_markers_keeps_every_source():
-    text, cited = _numbered("Plain prose.")
-    assert text == "Plain prose."
-    assert len(cited) == len(SOURCES)
+@pytest.mark.parametrize("answer", ["Plain prose.", "Written as (S1).", "Seen before (12)."])
+def test_answer_that_cites_nothing_lists_no_sources(answer):
+    assert _numbered(answer) == (answer, [])

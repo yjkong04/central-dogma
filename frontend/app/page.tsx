@@ -136,7 +136,7 @@ export default function Page() {
         }
       />
 
-      <main ref={mainRef} className={styles.main} data-reader={answered !== null}>
+      <main ref={mainRef} className={styles.main} data-reader={answered !== null && answered.citations.length > 0}>
         {showUpload && limits ? (
           <div className={styles.home}>
             <UploadPanel

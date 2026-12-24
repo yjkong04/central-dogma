@@ -47,7 +47,8 @@ def number_citations(answer: str, sources: Sequence[Citation]) -> tuple[str, lis
     """Return the answer with [n] markers, and the sources it cites in that order.
 
     Markers that name no real source are removed. An answer that cites nothing
-    keeps all its sources, since there is no telling which ones it used.
+    gets no sources: listing what the generator read would present as evidence
+    passages that the answer never pointed to.
     """
     answer = _PLAIN_NUMBERS.sub(r"(\1)", answer)
     order: list[int] = []
@@ -65,4 +66,4 @@ def number_citations(answer: str, sources: Sequence[Citation]) -> tuple[str, lis
         return "".join(out)
 
     numbered = SOURCE_MARKER.sub(renumber, answer).strip()
-    return numbered, [sources[n - 1] for n in order] if order else list(sources)
+    return numbered, [sources[n - 1] for n in order]

@@ -45,7 +45,8 @@ class AskRequest(BaseModel):
 
 
 class AskResponse(BaseModel):
-    # Cites its sources as [1], [2], ...: [n] is the nth entry of `citations`.
+    # Cites its sources as [1], [2], ...: [n] is the nth entry of `citations`,
+    # which is empty when the answer cites nothing.
     answer: str
     citations: list[Citation]
     # "answered" = grounded answer produced; "refused" = corpus didn't support one.

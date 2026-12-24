@@ -15,11 +15,11 @@ export function AnswerView({
   onOpenSource: (sourceId: string) => void;
 }) {
   const tokens = tokenizeAnswer(answer, citations);
-  const hasMarkers = tokens.some((t) => t.kind === "marker");
+  const cited = citations.length > 0;
   return (
     <div>
       <p className={styles.summary} role="status">
-        Based on {describeEvidence(citations)}
+        {cited ? `Based on ${describeEvidence(citations)}` : "This answer cites no sources"}
       </p>
       <p className={styles.answer}>
         {tokens.map((t, i) =>
@@ -39,10 +39,10 @@ export function AnswerView({
           )
         )}
       </p>
-      {!hasMarkers && (
+      {!cited && (
         <p className={styles.note}>
-          This answer doesn&apos;t mark which source supports each statement. Compare it with the sources
-          shown.
+          The answer doesn&apos;t say which passages it relies on, so you can&apos;t check it here.
+          Don&apos;t rely on it without finding the source yourself.
         </p>
       )}
     </div>

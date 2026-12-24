@@ -16,9 +16,10 @@ describe("AnswerView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open source 2, Results" }));
     expect(onOpen).toHaveBeenCalledWith("c2");
   });
-  it("says so when the answer marks no sources", () => {
-    render(<AnswerView answer="Plain prose." citations={cites} activeSourceId={null} onOpenSource={() => {}} />);
+  it("says so when the answer cites no sources", () => {
+    render(<AnswerView answer="Plain prose." citations={[]} activeSourceId={null} onOpenSource={() => {}} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText(/doesn't mark which source/i)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("This answer cites no sources");
+    expect(screen.queryByText(/Based on/)).not.toBeInTheDocument();
   });
 });

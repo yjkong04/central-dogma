@@ -56,12 +56,12 @@ def test_pipeline_refuses_when_generator_cant_ground():
     assert resp.citations == []
 
 
-def test_pipeline_answers_and_attaches_citations():
+def test_pipeline_returns_an_uncited_answer_without_sources():
     req = AskRequest(question="What does the figure show about dose and response?")
     resp = answer_question(req, DemoStore(), _Answering())
     assert resp.status == "answered"
     assert resp.answer == "grounded answer"
-    assert resp.citations
+    assert resp.citations == []
 
 
 class _Citing:

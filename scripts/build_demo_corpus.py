@@ -62,6 +62,7 @@ def records_from_paper(paper, chunks) -> list[dict]:
     for ch in chunks:
         out.append({
             "paper_id": paper.paper_id,
+            "paper_title": paper.title,
             "source_id": ch.chunk_id,
             "modality": ch.modality,            # "text" | "figure"
             "section": ch.section,

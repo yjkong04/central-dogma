@@ -9,15 +9,16 @@ const cites: Citation[] = [
 
 describe("AnswerView", () => {
   it("renders a resolvable marker as a button and reports its sources on click", () => {
-    const onHover = vi.fn();
-    render(<AnswerView answer="It plateaus [Figure 3]." citations={cites} activeSourceIds={[]} onHoverSources={onHover} />);
-    const btn = screen.getByRole("button", { name: "Figure 3" });
+    const onSelect = vi.fn();
+    render(<AnswerView answer="It plateaus [Figure 3]." citations={cites} activeSourceIds={[]} onHoverSources={() => {}} onSelectSources={onSelect} />);
+    const btn = screen.getByRole("button", { name: "Source 1: Figure 3" });
+    expect(btn).toHaveTextContent("[1]");
     fireEvent.click(btn);
-    expect(onHover).toHaveBeenCalledWith(["P:fig3"]);
+    expect(onSelect).toHaveBeenCalledWith(["P:fig3"]);
   });
   it("shows the no-markers note when the answer has none", () => {
-    render(<AnswerView answer="Plain prose." citations={cites} activeSourceIds={[]} onHoverSources={() => {}} />);
+    render(<AnswerView answer="Plain prose." citations={cites} activeSourceIds={[]} onHoverSources={() => {}} onSelectSources={() => {}} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText(/inline highlighting activates/i)).toBeInTheDocument();
+    expect(screen.getByText(/doesn't mark which source/i)).toBeInTheDocument();
   });
 });

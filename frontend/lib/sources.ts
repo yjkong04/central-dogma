@@ -1,0 +1,23 @@
+import type { Citation } from "./types";
+
+// Link to the original paper. Only PMC ids have a public page we can derive;
+// other papers (demo data, uploaded PDFs) get no link rather than a guessed one.
+export function paperUrl(paperId: string): string | null {
+  return /^PMC\d+$/.test(paperId) ? `https://pmc.ncbi.nlm.nih.gov/articles/${paperId}/` : null;
+}
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+// "2 passages and 1 figure from 2 papers"
+export function describeEvidence(citations: Citation[]): string {
+  const figures = citations.filter((c) => c.modality === "figure").length;
+  const passages = citations.length - figures;
+  const papers = new Set(citations.map((c) => c.paper_id)).size;
+  const parts = [
+    passages > 0 ? count(passages, "passage") : null,
+    figures > 0 ? count(figures, "figure") : null,
+  ].filter(Boolean);
+  return `${parts.join(" and ")} from ${count(papers, "paper")}`;
+}

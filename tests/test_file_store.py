@@ -10,7 +10,7 @@ class _StubEmbedder:
 
 def _corpus(tmp_path):
     data = {"embedding_model": "stub", "dim": 3, "records": [
-        {"paper_id": "P", "source_id": "P:c1", "modality": "text", "section": "Results",
+        {"paper_id": "P", "source_id": "P:c1", "modality": "text", "section": "Results", "paper_title": "Paper P",
          "figure_label": None, "image_uri": None, "text": "alpha", "embedding": [1.0, 0.0, 0.0]},
         {"paper_id": "P", "source_id": "P:c2", "modality": "text", "section": "Methods",
          "figure_label": None, "image_uri": None, "text": "beta", "embedding": [0.0, 1.0, 0.0]},
@@ -24,6 +24,11 @@ def test_ranks_text_by_cosine(tmp_path):
     hits = store.search_text("q", 2)
     assert [h.record.source_id for h in hits][0] == "P:c1"
     assert all(h.record.modality == Modality.TEXT for h in hits)
+
+def test_paper_title_is_carried_and_optional(tmp_path):
+    store = FileVectorStore.from_file(_corpus(tmp_path), _StubEmbedder([1.0, 0.0, 0.0]))
+    titles = {h.record.source_id: h.record.paper_title for h in store.search_text("q", 2)}
+    assert titles == {"P:c1": "Paper P", "P:c2": None}  # older corpus files have no title
 
 def test_figures_only_for_figure_search(tmp_path):
     store = FileVectorStore.from_file(_corpus(tmp_path), _StubEmbedder([0.0, 0.0, 1.0]))

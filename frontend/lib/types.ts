@@ -3,6 +3,7 @@ export type Modality = "text" | "figure";
 export interface Citation {
   modality: Modality;
   paper_id: string;
+  paper_title?: string | null;
   source_id: string;
   section: string | null;
   figure_label: string | null;
@@ -26,6 +27,3 @@ export interface AskRequest {
   top_k_figures?: number;
 }
 
-export interface ApiError {
-  error: string;
-}

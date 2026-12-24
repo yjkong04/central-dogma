@@ -10,12 +10,14 @@ const cites: Citation[] = [
 
 describe("EvidencePanel", () => {
   it("renders one card per citation", () => {
-    render(<EvidencePanel citations={cites} activeSourceIds={[]} onActivate={() => {}} />);
+    render(<EvidencePanel citations={cites} activeSourceIds={[]} citedIds={["P:c1"]} onShowInAnswer={() => {}} />);
     expect(screen.getByText("alpha")).toBeInTheDocument();
     expect(screen.getByText("beta")).toBeInTheDocument();
+    // only alpha is cited inline
+    expect(screen.getAllByRole("button", { name: "Show in answer" })).toHaveLength(1);
   });
   it("renders nothing when there are no citations", () => {
-    const { container } = render(<EvidencePanel citations={[]} activeSourceIds={[]} onActivate={() => {}} />);
+    const { container } = render(<EvidencePanel citations={[]} activeSourceIds={[]} citedIds={["P:c1"]} onShowInAnswer={() => {}} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

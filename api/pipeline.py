@@ -25,6 +25,7 @@ def _to_citation(scored: ScoredRecord) -> Citation:
     return Citation(
         modality=r.modality,
         paper_id=r.paper_id,
+        paper_title=r.paper_title,
         source_id=r.source_id,
         section=r.section,
         figure_label=r.figure_label,

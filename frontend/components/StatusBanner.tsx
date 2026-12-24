@@ -1,29 +1,45 @@
 import type { AskResponse } from "@/lib/types";
 import styles from "./StatusBanner.module.css";
 
+// Everything the reader needs to know before the answer itself: a failure, a
+// refusal, or that the answer comes from made-up demo data.
 export function StatusBanner({
   response,
   error,
+  onRetry,
 }: {
   response: AskResponse | null;
   error: string | null;
+  onRetry: () => void;
 }) {
   if (error) {
-    return <div role="alert" className={`${styles.banner} ${styles.error}`}>{error}</div>;
+    return (
+      <div role="alert" className={`${styles.banner} ${styles.error}`}>
+        <p>{error}</p>
+        <button type="button" className={styles.retry} onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    );
   }
   if (!response) return null;
   if (response.status === "refused") {
     return (
-      <div role="status" className={`${styles.banner} ${styles.refused}`}>
-        No supporting evidence in the corpus — I won&apos;t guess.
+      <div role="status" className={styles.banner}>
+        <p className={styles.heading}>The papers in this collection don&apos;t support an answer</p>
+        <p>
+          Nothing relevant enough was found, so no answer was written. Try naming a specific gene, method,
+          disease or figure.
+        </p>
       </div>
     );
   }
-  return (
-    <div role="status" className={`${styles.banner} ${styles.answered}`}>
-      backend: {response.backend} · confidence:{" "}
-      {response.confidence != null ? response.confidence.toFixed(3) : "n/a"} · sections:{" "}
-      {response.sections_covered}
-    </div>
-  );
+  if (response.backend === "demo") {
+    return (
+      <div role="note" className={styles.banner}>
+        <p>This is demo data. The paper below is synthetic and isn&apos;t real research.</p>
+      </div>
+    );
+  }
+  return null;
 }

@@ -49,6 +49,7 @@ def test_build_writes_json(tmp_path, monkeypatch):
     assert set(r0) >= {"paper_id", "source_id", "modality", "section", "figure_label", "image_uri", "text", "embedding"}
     assert len(r0["embedding"]) == 4
     assert r0["paper_id"] == "PMC1"
+    assert r0["paper_title"] == "t"
     assert r0["source_id"] == "PMC1:c1"
     assert r0["text"] == "alpha"
 

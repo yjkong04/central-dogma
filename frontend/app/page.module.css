@@ -1,5 +1,25 @@
-.main { max-width: 1100px; margin: 0 auto; padding: 32px 20px; display: flex; flex-direction: column; gap: 20px; }
-.split { display: grid; grid-template-columns: 1fr; gap: 24px; }
-@media (min-width: 900px) { .split { grid-template-columns: 3fr 2fr; } }
-.examples { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
-.example { border: 1px solid var(--border); background: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; color: var(--muted); }
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+.header { border-bottom: 1px solid var(--border); }
+.headerInner, .main, .footerInner { width: 100%; max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+.headerInner { padding-block: 16px; }
+.wordmark { border: none; background: none; padding: 0; cursor: pointer; font-family: var(--serif); font-size: 1.25rem; font-weight: 600; color: var(--fg); }
+.main { flex: 1; padding-block: 32px 64px; }
+.home { max-width: 720px; padding-top: 48px; }
+.title { margin: 0 0 16px; font-family: var(--serif); font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.intro { margin: 0 0 32px; font-size: 1.0625rem; color: var(--muted); max-width: 60ch; }
+.examplesTitle { margin: 40px 0 4px; font-size: 0.9375rem; font-weight: 600; }
+.examples { list-style: none; margin: 0; padding: 0; }
+.examples li { border-bottom: 1px solid var(--border); }
+.example { width: 100%; border: none; background: none; padding: 14px 0; cursor: pointer; font-family: var(--serif); font-size: 1.0625rem; line-height: 1.4; text-align: left; color: var(--accent); }
+.example:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 0.2em; }
+.result { margin-top: 40px; }
+.question { margin: 0 0 24px; max-width: 32em; font-family: var(--serif); font-size: clamp(1.4rem, 3.5vw, 1.75rem); font-weight: 600; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+@media (min-width: 900px) { .split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 56px; } }
+.footer { border-top: 1px solid var(--border); }
+.footerInner { padding-block: 20px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; font-size: 0.875rem; color: var(--muted); }
+.footerInner p { margin: 0; }
+@media (max-width: 599px) {
+  .headerInner, .main, .footerInner { padding-inline: 20px; }
+  .home { padding-top: 16px; }
+}

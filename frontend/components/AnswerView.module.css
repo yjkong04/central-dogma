@@ -1,4 +1,5 @@
-.answer { line-height: 1.7; font-size: 1.05rem; }
-.marker { border: none; background: var(--accent-weak); color: var(--accent); border-radius: 4px; padding: 0 4px; cursor: pointer; font: inherit; }
-.marker[data-active="true"] { outline: 2px solid var(--accent); }
-.note { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+.summary { margin: 0 0 16px; font-size: 0.9375rem; color: var(--muted); }
+.answer { margin: 0; max-width: 65ch; font-family: var(--serif); font-size: 1.1875rem; line-height: 1.65; white-space: pre-line; overflow-wrap: break-word; }
+.marker { border: none; background: none; padding: 2px; margin: -2px 0; border-radius: 3px; color: var(--accent); cursor: pointer; font-family: var(--sans); font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.marker:hover, .marker[data-active="true"] { background: var(--accent-weak); }
+.note { margin: 24px 0 0; max-width: 60ch; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9375rem; color: var(--muted); }

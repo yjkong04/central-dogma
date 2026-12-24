@@ -24,6 +24,15 @@ _COPIED_REFERENCE = re.compile(r"\s*\[\d+(?:\s*[-,;\u2013]\s*\d+)*\]")
 _RANGE = re.compile(r"S(\d+)(?:\s*[-\u2013]\s*S?(\d+))?", re.IGNORECASE)
 
 
+def without_markers(text: str) -> str:
+    """Paper text that can't pass for one of our citations: "[S2]" becomes "(S2)".
+
+    Papers cite their supplements this way, and an uploaded PDF could do it on
+    purpose. Copied into an answer, it would point a claim at the wrong source.
+    """
+    return SOURCE_MARKER.sub(r"(\1)", text)
+
+
 def cited_numbers(marker: str, count: int) -> list[int]:
     """The source numbers inside one marker. A range is cut off just past `count`."""
     numbers: list[int] = []

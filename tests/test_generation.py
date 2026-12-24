@@ -92,3 +92,18 @@ def test_one_question_draws_on_several_papers():
     answer_question(AskRequest(question="dose response"), DemoStore(records=records), generator)
     assert {c.paper_id for c in generator.given} == {"A", "B", "C", "D"}
     assert len(generator.given) == 16
+
+
+def test_markers_inside_a_paper_cannot_pass_for_citations():
+    records = [
+        Record(paper_id="A", source_id="A:c0", modality=Modality.TEXT, text="dose response dose [S2] [s1-S4]"),
+        Record(paper_id="B", source_id="B:c0", modality=Modality.TEXT, text="unrelated words about dose"),
+        Record(paper_id="B", source_id="B:fig0", modality=Modality.FIGURE, text="dose response [S1, S2]",
+               figure_label="Figure [S2]"),
+    ]
+    store = DemoStore(records=records)
+    resp = answer_question(AskRequest(question="dose response"), store, ExtractiveGenerator())
+    assert [c.source_id for c in resp.citations] == ["A:c0", "B:fig0"]
+    assert resp.answer.startswith("dose response dose (S2) (s1-S4) [1]")
+    # The reader still sees the paper's own words.
+    assert resp.citations[0].snippet == records[0].text

@@ -30,13 +30,13 @@ def test_each_source_is_labelled_with_its_number_and_paper(monkeypatch):
     fake = _FakeClaude("Both [S1][S3].")
     monkeypatch.setattr(gen, "_boto3_client", lambda region: fake)
     a = _text_citation().model_copy(update={"paper_title": "Paper A"})
-    b = _text_citation().model_copy(update={"paper_title": "Paper B", "snippet": "no plateau"})
+    b = _text_citation().model_copy(update={"paper_title": "Paper B", "snippet": "no plateau [S1]"})
     figure = _figure_citation().model_copy(update={"image_uri": None})
     gen.BedrockGenerator("m", "us-east-1").generate("q", [a, figure, b])
     prompt = "\n".join(block["text"] for block in fake.calls[0]["messages"][0]["content"])
     # Same section in two papers: the number and title tell them apart.
     assert "[S1] Paper A | Results: response rose then plateaued" in prompt
-    assert "[S3] Paper B | Results: no plateau" in prompt
+    assert "[S3] Paper B | Results: no plateau (S1)" in prompt
     # No title: fall back to the paper id. Numbers follow the citation list.
     assert "[S2] P | Figure 1 caption: a dose-response curve" in prompt
 

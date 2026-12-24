@@ -24,6 +24,7 @@ import json
 import urllib.request
 from typing import Protocol
 
+from .citing import without_markers
 from .schemas import Citation, Modality
 
 _USER_AGENT = "central-dogma/0.1"
@@ -69,8 +70,10 @@ def _source_text(n: int, c: Citation) -> str:
     """One source as the model reads it: number, paper, place, then the text."""
     paper = c.paper_title or c.paper_id
     if c.modality == Modality.FIGURE:
-        return f"[S{n}] {paper} | {c.figure_label or 'Figure'} caption: {c.snippet}"
-    return f"[S{n}] {paper} | {c.section or 'Passage'}: {c.snippet}"
+        source = f"{paper} | {c.figure_label or 'Figure'} caption: {c.snippet}"
+    else:
+        source = f"{paper} | {c.section or 'Passage'}: {c.snippet}"
+    return f"[S{n}] {without_markers(source)}"
 
 
 class ExtractiveGenerator:
@@ -81,10 +84,11 @@ class ExtractiveGenerator:
         parts: list[str] = []
         if text:
             n, passage = text[0]
-            parts.append(f"{passage.snippet} [S{n}]")
+            parts.append(f"{without_markers(passage.snippet)} [S{n}]")
         if figures:
             n, f = figures[0]
-            parts.append(f"{f.figure_label or 'The figure'} supports this: {f.snippet} [S{n}]")
+            quote = f"{f.figure_label or 'The figure'} supports this: {f.snippet}"
+            parts.append(f"{without_markers(quote)} [S{n}]")
         return " ".join(parts)
 
 

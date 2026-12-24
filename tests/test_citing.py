@@ -35,8 +35,10 @@ def test_drops_markers_that_name_no_source():
     assert _numbered("A [S4-S999999999].") == ("A [1][2].", ["P4", "P5"])
 
 
-def test_reference_numbers_copied_from_a_paper_are_not_citations():
-    assert _numbered("Shown before [12], [3, 4] and here [S2].") == ("Shown before, and here [1].", ["P2"])
+def test_other_bracketed_numbers_are_kept_but_are_not_citations():
+    assert _numbered("Shown before [1], with a range of [2, 5] days [S2].") == (
+        "Shown before (1), with a range of (2, 5) days [1].", ["P2"]
+    )
 
 
 def test_answer_without_markers_keeps_every_source():

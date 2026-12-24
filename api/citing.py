@@ -3,7 +3,8 @@
 Generators see their sources labelled [S1], [S2], ... in the order they were
 given, and cite them the same way. The "S" matters: papers are full of their own
 bracketed reference numbers ("[12]"), and a model may copy one into its answer.
-Those must never be mistaken for one of our sources.
+Those must never be mistaken for one of our sources, but they can also be data (a
+range such as "[2, 5]"), so they are kept in round brackets rather than removed.
 
 `number_citations` turns the raw answer into what callers get: plain [1], [2]
 markers, numbered by first use, where [n] is the nth entry of the returned list.
@@ -19,8 +20,8 @@ from .schemas import Citation
 _SOURCE = r"S\d+(?:\s*[-\u2013]\s*S?\d+)?"
 # One or more sources in a bracket: [S1], [S1, S3], [S2-S4].
 SOURCE_MARKER = re.compile(rf"\[\s*({_SOURCE}(?:\s*[,;]\s*{_SOURCE})*)\s*\]", re.IGNORECASE)
-# A paper's own reference numbers, copied along with its text: [12], [3, 4], [5-7].
-_COPIED_REFERENCE = re.compile(r"\s*\[\d+(?:\s*[-,;\u2013]\s*\d+)*\]")
+# Whole numbers in brackets that aren't ours: [12], [3, 4], [5-7].
+_PLAIN_NUMBERS = re.compile(r"\[(\d+(?:\s*[-,;\u2013]\s*\d+)*)\]")
 _RANGE = re.compile(r"S(\d+)(?:\s*[-\u2013]\s*S?(\d+))?", re.IGNORECASE)
 
 
@@ -48,7 +49,7 @@ def number_citations(answer: str, sources: Sequence[Citation]) -> tuple[str, lis
     Markers that name no real source are removed. An answer that cites nothing
     keeps all its sources, since there is no telling which ones it used.
     """
-    answer = _COPIED_REFERENCE.sub("", answer)
+    answer = _PLAIN_NUMBERS.sub(r"(\1)", answer)
     order: list[int] = []
 
     def renumber(match: re.Match[str]) -> str:

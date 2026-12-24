@@ -19,6 +19,11 @@ const EXAMPLES = [
   "How does the radiomics-habitat model make its preoperative prediction?",
 ];
 
+function scrollToTopOf(el: HTMLElement | null) {
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  el?.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
+}
+
 // One question from this visit. It is loading until it has a response or an error.
 interface Entry {
   id: number;
@@ -39,7 +44,6 @@ export default function Page() {
   const answerRef = useRef<HTMLHeadingElement>(null);
 
   const entry = entries.find((e) => e.id === selectedId) ?? null;
-  const busy = entries.some((e) => !e.response && !e.error);
   const loading = entry !== null && !entry.response && !entry.error;
   const answered = entry?.response?.status === "answered" ? entry.response : null;
 
@@ -50,7 +54,7 @@ export default function Page() {
   async function load(id: number, question: string) {
     try {
       const response = await ask({ question });
-      update(id, { response, sourceId: response.citations[0]?.source_id ?? null });
+      update(id, { response, error: null, sourceId: response.citations[0]?.source_id ?? null });
     } catch (e) {
       update(id, { error: e instanceof Error ? e.message : "Something went wrong. Try again." });
     }
@@ -60,6 +64,7 @@ export default function Page() {
   function select(id: number | null) {
     setSelectedId(id);
     if (mainRef.current) mainRef.current.scrollTop = 0;
+    if (readerRef.current) readerRef.current.scrollTop = 0;
     document.documentElement.scrollTop = 0;
   }
 
@@ -79,9 +84,10 @@ export default function Page() {
   function openSource(sourceId: string) {
     if (!entry) return;
     update(entry.id, { sourceId });
+    if (readerRef.current) readerRef.current.scrollTop = 0;
     // Where the reader sits below the answer, bring it into view.
     if (window.matchMedia?.("(max-width: 759px)").matches) {
-      readerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      scrollToTopOf(readerRef.current);
     }
   }
 
@@ -104,12 +110,12 @@ export default function Page() {
               The answer appears next to the passages and figures it draws on, so you can read both
               together. If the papers don&apos;t support an answer, you&apos;ll be told so.
             </p>
-            <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={busy} placeholder="Ask about the papers" />
+            <AskBar value={draft} onChange={setDraft} onAsk={run} placeholder="Ask about the papers" />
             <h2 className={styles.examplesTitle}>Example questions</h2>
             <ul className={styles.examples}>
               {EXAMPLES.map((ex) => (
                 <li key={ex}>
-                  <button type="button" className={styles.example} disabled={busy} onClick={() => run(ex)}>
+                  <button type="button" className={styles.example} onClick={() => run(ex)}>
                     {ex}
                   </button>
                 </li>
@@ -134,7 +140,7 @@ export default function Page() {
               )}
             </section>
             <div className={styles.dock}>
-              <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={busy} placeholder="Ask another question" />
+              <AskBar value={draft} onChange={setDraft} onAsk={run} disabled={loading} placeholder="Ask another question" />
               <p className={styles.caveat}>
                 AI-written answers can be wrong. Check the source before relying on one.
               </p>
@@ -148,8 +154,8 @@ export default function Page() {
           ref={readerRef}
           citations={answered.citations}
           activeSourceId={entry.sourceId}
-          onOpenSource={(id) => update(entry.id, { sourceId: id })}
-          onBackToAnswer={() => answerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })}
+          onOpenSource={openSource}
+          onBackToAnswer={() => scrollToTopOf(answerRef.current)}
         />
       )}
     </div>

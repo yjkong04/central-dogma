@@ -4,13 +4,13 @@ export function AskBar({
   value,
   onChange,
   onAsk,
-  disabled,
+  disabled = false,
   placeholder,
 }: {
   value: string;
   onChange: (question: string) => void;
   onAsk: (question: string) => void;
-  disabled: boolean;
+  disabled?: boolean;
   placeholder: string;
 }) {
   const question = value.trim();

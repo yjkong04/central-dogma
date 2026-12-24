@@ -28,7 +28,7 @@ export function AnswerView({
           ) : (
             // A marker names a section or figure, which can match several
             // sources. Each gets its own number, as in the reader.
-            <span key={i} className={styles.markers}>
+            <span key={i}>
               {t.sourceIds.map((id) => {
                 const index = citations.findIndex((c) => c.source_id === id);
                 return (

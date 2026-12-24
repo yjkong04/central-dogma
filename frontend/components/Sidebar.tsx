@@ -27,17 +27,15 @@ export function Sidebar({
     <header className={styles.sidebar}>
       <div className={styles.top}>
         <span className={styles.wordmark}>Central Dogma</span>
-        {entries.length > 0 && (
-          <button
-            type="button"
-            className={styles.toggle}
-            aria-expanded={open}
-            aria-controls="sidebar-lists"
-            onClick={() => setOpen(!open)}
-          >
-            Questions ({entries.length})
-          </button>
-        )}
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls="sidebar-lists"
+          onClick={() => setOpen(!open)}
+        >
+          Menu
+        </button>
         {selectedId !== null && (
           <button
             type="button"

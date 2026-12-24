@@ -78,4 +78,22 @@ describe("Page", () => {
     fireEvent.click(questions().getByRole("button", { name: Q }));
     await reader();
   });
+  it("lets a new question start while an earlier one is still running", () => {
+    const spy = vi.spyOn(api, "ask").mockReturnValue(new Promise(() => {}));
+    render(<Page />);
+    ask(Q);
+    fireEvent.click(screen.getByRole("button", { name: "New question" }));
+    ask("a second question");
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(questions().getAllByRole("button")).toHaveLength(2);
+  });
+  it("opens each source from its top", async () => {
+    vi.spyOn(api, "ask").mockResolvedValue(answeredMarkers as AskResponse);
+    render(<Page />);
+    ask(Q);
+    const pane = await reader();
+    pane.scrollTop = 200;
+    fireEvent.click(screen.getByRole("button", { name: "Open source 2, Figure 3" }));
+    expect(pane.scrollTop).toBe(0);
+  });
 });

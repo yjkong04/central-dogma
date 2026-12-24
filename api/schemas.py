@@ -39,12 +39,13 @@ class Citation(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=3, description="Natural-language question over the corpus")
-    top_k_text: int = Field(4, ge=0, le=20)
-    top_k_figures: int = Field(2, ge=0, le=10)
+    top_k_text: int = Field(24, ge=0, le=40, description="Most passages to answer from")
+    top_k_figures: int = Field(2, ge=0, le=10, description="Most figures to answer from")
     paper_id: str | None = Field(default=None, description="Restrict retrieval to one paper (optional)")
 
 
 class AskResponse(BaseModel):
+    # Cites its sources as [1], [2], ...: [n] is the nth entry of `citations`.
     answer: str
     citations: list[Citation]
     # "answered" = grounded answer produced; "refused" = corpus didn't support one.

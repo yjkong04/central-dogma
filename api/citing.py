@@ -1,0 +1,58 @@
+"""Resolve the source markers a generator writes into numbered citations.
+
+Generators see their sources labelled [S1], [S2], ... in the order they were
+given, and cite them the same way. The "S" matters: papers are full of their own
+bracketed reference numbers ("[12]"), and a model may copy one into its answer.
+Those must never be mistaken for one of our sources.
+
+`number_citations` turns the raw answer into what callers get: plain [1], [2]
+markers, numbered by first use, where [n] is the nth entry of the returned list.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from .schemas import Citation
+
+_SOURCE = r"S\d+(?:\s*[-\u2013]\s*S?\d+)?"
+# One or more sources in a bracket: [S1], [S1, S3], [S2-S4].
+SOURCE_MARKER = re.compile(rf"\[\s*({_SOURCE}(?:\s*[,;]\s*{_SOURCE})*)\s*\]", re.IGNORECASE)
+# A paper's own reference numbers, copied along with its text: [12], [3, 4], [5-7].
+_COPIED_REFERENCE = re.compile(r"\s*\[\d+(?:\s*[-,;\u2013]\s*\d+)*\]")
+_RANGE = re.compile(r"S(\d+)(?:\s*[-\u2013]\s*S?(\d+))?", re.IGNORECASE)
+
+
+def cited_numbers(marker: str, count: int) -> list[int]:
+    """The source numbers inside one marker. A range is cut off just past `count`."""
+    numbers: list[int] = []
+    for first, last in _RANGE.findall(marker):
+        start, end = int(first), int(last or first)
+        numbers.extend(range(start, min(end, count + 1) + 1) if end > start else [start])
+    return numbers
+
+
+def number_citations(answer: str, sources: Sequence[Citation]) -> tuple[str, list[Citation]]:
+    """Return the answer with [n] markers, and the sources it cites in that order.
+
+    Markers that name no real source are removed. An answer that cites nothing
+    keeps all its sources, since there is no telling which ones it used.
+    """
+    answer = _COPIED_REFERENCE.sub("", answer)
+    order: list[int] = []
+
+    def renumber(match: re.Match[str]) -> str:
+        out: list[str] = []
+        for n in cited_numbers(match.group(1), len(sources)):
+            if not 1 <= n <= len(sources):
+                continue
+            if n not in order:
+                order.append(n)
+            marker = f"[{order.index(n) + 1}]"
+            if marker not in out:
+                out.append(marker)
+        return "".join(out)
+
+    numbered = SOURCE_MARKER.sub(renumber, answer).strip()
+    return numbered, [sources[n - 1] for n in order] if order else list(sources)

@@ -9,7 +9,7 @@ import pytest
 from api.generation import ExtractiveGenerator, build_generator
 from api.pipeline import answer_question
 from api.schemas import AskRequest, Citation, Modality
-from api.store import DemoStore
+from api.store import DemoStore, Record
 
 
 def _cite(modality, snippet, label=None):
@@ -62,3 +62,33 @@ def test_pipeline_answers_and_attaches_citations():
     assert resp.status == "answered"
     assert resp.answer == "grounded answer"
     assert resp.citations
+
+
+class _Citing:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def generate(self, q, citations):
+        self.given = citations
+        return self.answer
+
+
+def test_pipeline_returns_only_the_sources_the_answer_cites():
+    generator = _Citing("It plateaus [S2].")
+    resp = answer_question(
+        AskRequest(question="What does the figure show about dose and response?"), DemoStore(), generator
+    )
+    assert resp.answer == "It plateaus [1]."
+    assert resp.citations == [generator.given[1]]
+
+
+def test_one_question_draws_on_several_papers():
+    records = [
+        Record(paper_id=p, source_id=f"{p}:c{i}", modality=Modality.TEXT, section="Results",
+               text="dose response " + "measured " * 120)
+        for p in ("A", "B", "C", "D") for i in range(4)
+    ]
+    generator = _Citing("x")
+    answer_question(AskRequest(question="dose response"), DemoStore(records=records), generator)
+    assert {c.paper_id for c in generator.given} == {"A", "B", "C", "D"}
+    assert len(generator.given) == 16

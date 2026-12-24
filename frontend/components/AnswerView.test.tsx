@@ -9,9 +9,9 @@ const text = (id: string): Citation => ({
 const cites = [text("c1"), text("c2")];
 
 describe("AnswerView", () => {
-  it("gives each source behind a marker its own numbered button", () => {
+  it("opens the source a marker names", () => {
     const onOpen = vi.fn();
-    render(<AnswerView answer="It plateaus [Results]." citations={cites} activeSourceId="c1" onOpenSource={onOpen} />);
+    render(<AnswerView answer="It plateaus [1][2]." citations={cites} activeSourceId="c1" onOpenSource={onOpen} />);
     expect(screen.getByRole("button", { name: "Open source 1, Results" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Open source 2, Results" }));
     expect(onOpen).toHaveBeenCalledWith("c2");

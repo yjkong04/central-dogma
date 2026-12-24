@@ -1,0 +1,45 @@
+"""Citation numbering tests. Pure/offline."""
+
+import pytest
+
+from api.citing import number_citations
+from api.schemas import Citation, Modality
+
+SOURCES = [
+    Citation(modality=Modality.TEXT, paper_id=f"P{i}", source_id=f"P{i}:c0", section="Results", snippet="x", score=1.0)
+    for i in range(1, 6)
+]
+
+
+def _numbered(answer):
+    text, cited = number_citations(answer, SOURCES)
+    return text, [c.paper_id for c in cited]
+
+
+def test_numbers_by_first_use_and_keeps_only_cited_sources():
+    assert _numbered("A [S4]. B [S2]. C [S4].") == ("A [1]. B [2]. C [1].", ["P4", "P2"])
+
+
+@pytest.mark.parametrize("marker", ["[S1][S3]", "[S1, S3]", "[s1; s3]", "[ S1,S3 ]"])
+def test_accepts_the_ways_a_model_groups_sources(marker):
+    assert _numbered(f"A {marker}.") == ("A [1][2].", ["P1", "P3"])
+
+
+@pytest.mark.parametrize("marker", ["[S2-S4]", "[S2-4]", "[S2\u2013S4]"])
+def test_expands_ranges(marker):
+    assert _numbered(f"A {marker}.") == ("A [1][2][3].", ["P2", "P3", "P4"])
+
+
+def test_drops_markers_that_name_no_source():
+    assert _numbered("A [S1][S9]. B [S0].") == ("A [1]. B .", ["P1"])
+    assert _numbered("A [S4-S999999999].") == ("A [1][2].", ["P4", "P5"])
+
+
+def test_reference_numbers_copied_from_a_paper_are_not_citations():
+    assert _numbered("Shown before [12], [3, 4] and here [S2].") == ("Shown before, and here [1].", ["P2"])
+
+
+def test_answer_without_markers_keeps_every_source():
+    text, cited = _numbered("Plain prose.")
+    assert text == "Plain prose."
+    assert len(cited) == len(SOURCES)

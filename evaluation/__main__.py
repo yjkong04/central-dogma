@@ -11,6 +11,11 @@ Real corpus with the vision model, custom eval set::
     python -m evaluation --backend pgvector --generator qwen-vision \\
         --dataset evaluation/datasets/pmc_eval.jsonl
 
+The mixed demo papers, pre-embedded by scripts/build_demo_corpus.py::
+
+    python -m evaluation --backend file \\
+        --dataset evaluation/datasets/mixed_papers_eval.jsonl
+
 Comparison sweep across candidate generators::
 
     python -m evaluation --sweep --backend pgvector \\
@@ -25,7 +30,7 @@ import sys
 
 from api.config import get_settings
 from api.generation import Generator, build_generator
-from api.store import DemoStore, PgVectorStore, Store
+from api.store import DemoStore, FileVectorStore, PgVectorStore, Store
 
 from . import report as report_mod
 from . import sweep as sweep_mod
@@ -36,13 +41,18 @@ from .harness import evaluate
 def _build_store(backend: str) -> Store:
     if backend == "demo":
         return DemoStore()
-    if backend == "pgvector":
+    if backend in ("file", "pgvector"):
         from api.embeddings import build_embedder
 
         settings = get_settings()
-        embedder = build_embedder(
-            settings.embedder, settings.embedding_model, settings.embedding_dim
+        model = (
+            settings.bedrock_embedding_model
+            if settings.embedder == "bedrock"
+            else settings.embedding_model
         )
+        embedder = build_embedder(settings.embedder, model, settings.embedding_dim)
+        if backend == "file":
+            return FileVectorStore.from_file(settings.demo_corpus_path, embedder)
         return PgVectorStore(settings.database_url, embedder)
     raise SystemExit(f"unknown backend: {backend!r}")
 
@@ -54,11 +64,11 @@ def _build_generator(kind: str, vision_model: str) -> Generator:
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     p = argparse.ArgumentParser(prog="python -m evaluation", description=__doc__)
-    p.add_argument("--backend", default="demo", choices=["demo", "pgvector"])
+    p.add_argument("--backend", default="demo", choices=["demo", "file", "pgvector"])
     p.add_argument("--generator", default="extractive", choices=["extractive", "qwen-vision"])
     p.add_argument("--vision-model", default=settings.vision_model)
     p.add_argument("--dataset", default=None, help="JSONL eval set; defaults to the built-in demo set")
-    p.add_argument("--k-text", type=int, default=4)
+    p.add_argument("--k-text", type=int, default=24)
     p.add_argument("--k-figures", type=int, default=2)
     p.add_argument("--sweep", action="store_true", help="compare the candidate generators")
     p.add_argument("--json", dest="json_out", default=None, help="write the full report as JSON here")
@@ -68,9 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     cases = load_cases(args.dataset) if args.dataset else demo_cases()
     store = _build_store(args.backend)
 
-    if args.backend == "pgvector" and args.dataset is None:
+    if args.backend != "demo" and args.dataset is None:
         print(
-            "warning: scoring the pgvector corpus against the demo gold set; "
+            f"warning: scoring the {args.backend} corpus against the demo gold set; "
             "pass --dataset for meaningful retrieval/citation numbers.",
             file=sys.stderr,
         )

@@ -1,13 +1,14 @@
 """Turn a question into a grounded, cited answer.
 
-Hybrid retrieval over a candidate pool -> context assembly (dedupe, section
-diversity for multi-hop coverage, budget) -> generation. Refusal is enforced in
+Hybrid retrieval over every paper -> one shared context of the most relevant
+passages and figures -> generation -> numbered citations. Refusal is enforced in
 three places, so the system never answers on nothing: empty retrieval, best
 score below the relevance gate, or a generator that can't ground an answer.
 """
 
 from __future__ import annotations
 
+from .citing import number_citations
 from .config import get_settings
 from .context import assemble_context, sections_covered
 from .generation import Generator
@@ -43,8 +44,7 @@ def answer_question(req: AskRequest, store: Store, generator: Generator) -> AskR
     settings = get_settings()
     mult = settings.retrieval_candidate_multiplier
 
-    # Retrieve a larger pool than we'll keep, so the assembler has something to
-    # diversify across sections (multi-hop coverage).
+    # Retrieve a larger pool than we'll keep, so the assembler has a choice.
     paper_ids = [req.paper_id] if req.paper_id else None
     text_hits = store.search_text(req.question, req.top_k_text * mult, paper_ids)
     figure_hits = store.search_figures(req.question, req.top_k_figures * mult, paper_ids)
@@ -63,18 +63,23 @@ def answer_question(req: AskRequest, store: Store, generator: Generator) -> AskR
         candidates,
         char_budget=settings.context_char_budget,
         per_section_cap=settings.per_section_cap,
+        max_text=req.top_k_text,
         max_figures=req.top_k_figures,
+        min_score=settings.min_relevance_score,
+        min_ratio=settings.min_relevance_ratio,
     )
 
-    answer = generator.generate(req.question, context)
+    # Only the sources the answer cites are returned: the rest were read, but
+    # listing them would suggest that the answer rests on them.
+    answer, cited = number_citations(generator.generate(req.question, context), context)
     if not answer.strip():
         return _refused(store)
 
     return AskResponse(
         answer=answer,
-        citations=context,
+        citations=cited,
         status="answered",
         backend=store.name,
         confidence=round(best, 4),
-        sections_covered=sections_covered(context),
+        sections_covered=sections_covered(cited),
     )

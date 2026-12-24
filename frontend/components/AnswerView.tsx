@@ -26,25 +26,16 @@ export function AnswerView({
           t.kind === "text" ? (
             <span key={i}>{t.text}</span>
           ) : (
-            // A marker names a section or figure, which can match several
-            // sources. Each gets its own number, as in the reader.
-            <span key={i}>
-              {t.sourceIds.map((id) => {
-                const index = citations.findIndex((c) => c.source_id === id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.marker}
-                    aria-label={`Open source ${index + 1}, ${sourcePlace(citations[index])}`}
-                    aria-pressed={id === activeSourceId}
-                    onClick={() => onOpenSource(id)}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
-            </span>
+            <button
+              key={i}
+              type="button"
+              className={styles.marker}
+              aria-label={`Open source ${t.label}, ${sourcePlace(citations[Number(t.label) - 1])}`}
+              aria-pressed={t.sourceId === activeSourceId}
+              onClick={() => onOpenSource(t.sourceId)}
+            >
+              {t.label}
+            </button>
           )
         )}
       </p>

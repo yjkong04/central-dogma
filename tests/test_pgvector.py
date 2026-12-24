@@ -63,3 +63,11 @@ def test_figure_retrieval_returns_figure(store_and_conn):
     figs = store_and_conn.search_figures("dose response curve", 1)
     assert figs and figs[0].record.figure_label == "Figure 1"
     assert figs[0].record.paper_title == "Test paper"
+
+
+def test_search_can_be_limited_to_some_papers(store_and_conn):
+    q = "dose response viability assay"
+    for search in (store_and_conn.search_text, store_and_conn.search_figures):
+        assert {h.record.paper_id for h in search(q, 5, ["TEST0001"])} == {"TEST0001"}
+        assert search(q, 5, ["OTHER"]) == []
+        assert search(q, 5, []) == []

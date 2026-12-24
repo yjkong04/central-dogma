@@ -18,11 +18,25 @@ from dataclasses import dataclass, field
 
 from api.generation import Generator
 from api.pipeline import answer_question
-from api.schemas import AskRequest
-from api.store import Store
+from api.schemas import AskRequest, Citation
+from api.store import ScoredRecord, Store
 
 from . import metrics
 from .dataset import EvalCase
+
+
+class _Recorder:
+    """Passes a question on to the generator, keeping what went in and came out."""
+
+    def __init__(self, generator: Generator) -> None:
+        self._generator = generator
+        self.context: list[Citation] = []
+        self.raw_answer = ""
+
+    def generate(self, question: str, citations: list[Citation]) -> str:
+        self.context = citations
+        self.raw_answer = self._generator.generate(question, citations)
+        return self.raw_answer
 
 
 @dataclass
@@ -36,6 +50,11 @@ class CaseResult:
     citation_precision: float | None
     citation_recall: float | None
     groundedness: float | None
+    best_score: float | None  # the best match, whether or not it was good enough
+    context_ids: list[str]  # every source the generator was given
+    context_papers: int  # distinct papers among them
+    context_recall: float | None  # gold sources that reached the generator
+    paper_coverage: float | None  # gold papers that reached the generator
 
 
 @dataclass
@@ -71,6 +90,14 @@ class EvalReport:
         return metrics.mean(r.groundedness for r in self.results)
 
     @property
+    def context_recall(self) -> float | None:
+        return metrics.mean(r.context_recall for r in self.results)
+
+    @property
+    def paper_coverage(self) -> float | None:
+        return metrics.mean(r.paper_coverage for r in self.results)
+
+    @property
     def refusal(self) -> metrics.RefusalTally:
         tally = metrics.RefusalTally()
         for r in self.results:
@@ -78,11 +105,11 @@ class EvalReport:
         return tally
 
 
-def _ranked_retrieved_ids(store: Store, question: str, k_text: int, k_figures: int) -> list[str]:
-    """Merge the text and figure hits into one score-ranked id list."""
+def _ranked_hits(store: Store, question: str, k_text: int, k_figures: int) -> list[ScoredRecord]:
+    """Merge the text and figure hits into one score-ranked list."""
     hits = [*store.search_text(question, k_text), *store.search_figures(question, k_figures)]
     hits.sort(key=lambda s: s.score, reverse=True)
-    return [s.record.source_id for s in hits]
+    return hits
 
 
 def evaluate(
@@ -90,16 +117,18 @@ def evaluate(
     generator: Generator,
     cases: list[EvalCase],
     *,
-    k_text: int = 4,
+    k_text: int = 24,
     k_figures: int = 2,
 ) -> EvalReport:
     k = k_text + k_figures
     report = EvalReport(backend=store.name, generator=type(generator).__name__, k=k)
 
     for case in cases:
-        retrieved = _ranked_retrieved_ids(store, case.question, k_text, k_figures)
+        hits = _ranked_hits(store, case.question, k_text, k_figures)
+        retrieved = [h.record.source_id for h in hits]
+        recorder = _Recorder(generator)
         req = AskRequest(question=case.question, top_k_text=k_text, top_k_figures=k_figures)
-        resp = answer_question(req, store, generator)
+        resp = answer_question(req, store, recorder)
         cited = [c.source_id for c in resp.citations]
 
         # Citation/groundedness metrics only make sense for cases that *should*
@@ -124,10 +153,17 @@ def evaluate(
                     else None
                 ),
                 groundedness=(
-                    metrics.groundedness(resp.answer, resp.citations)
+                    metrics.groundedness(recorder.raw_answer, recorder.context)
                     if case.answerable
                     else None
                 ),
+                best_score=hits[0].score if hits else None,
+                context_ids=[c.source_id for c in recorder.context],
+                context_papers=len({c.paper_id for c in recorder.context}),
+                context_recall=metrics.citation_recall(
+                    [c.source_id for c in recorder.context], case.gold_source_ids
+                ),
+                paper_coverage=metrics.paper_coverage(recorder.context, case.gold_source_ids),
             )
         )
 

@@ -29,6 +29,19 @@ def summary_row(report: EvalReport) -> dict[str, str]:
     }
 
 
+def _best_match_lines(report: EvalReport) -> list[str]:
+    """Best-match scores by kind of question, for choosing min_relevance_score."""
+    by_kind: dict[str, list[float]] = {}
+    for r in report.results:
+        kind = r.case.kind or ("answerable" if r.case.answerable else "not answerable")
+        by_kind.setdefault(kind, []).append(r.best_score or 0.0)
+    return [
+        "| best match, by kind of question | lowest | highest |",
+        "| --- | ---: | ---: |",
+        *(f"| {k} | {min(v):.2f} | {max(v):.2f} |" for k, v in by_kind.items()),
+    ]
+
+
 def to_markdown(report: EvalReport, *, per_case: bool = True) -> str:
     """Full report: aggregate table + optional per-case breakdown."""
     row = summary_row(report)
@@ -46,20 +59,25 @@ def to_markdown(report: EvalReport, *, per_case: bool = True) -> str:
         f"| groundedness | {row['grounded'].strip()} |",
         f"| refusal recall | {row['refuse_r'].strip()} |",
         f"| answer accuracy | {row['answer_acc'].strip()} |",
+        f"| gold sources in context | {_pct(report.context_recall).strip()} |",
+        f"| gold papers in context | {_pct(report.paper_coverage).strip()} |",
+        "",
+        *_best_match_lines(report),
     ]
 
     if per_case:
         lines += [
             "",
-            "| question | ans? | status | recall | rr | cite_p | grounded |",
-            "| --- | :-: | :-: | ---: | ---: | ---: | ---: |",
+            "| question | ans? | status | recall | rr | cite_p | grounded | papers read |",
+            "| --- | :-: | :-: | ---: | ---: | ---: | ---: | ---: |",
         ]
         for r in report.results:
             q = r.case.question if len(r.case.question) <= 48 else r.case.question[:45] + "..."
             lines.append(
                 f"| {q} | {'Y' if r.case.answerable else 'N'} | {r.status} "
                 f"| {_pct(r.recall_at_k).strip()} | {r.reciprocal_rank:.2f} "
-                f"| {_pct(r.citation_precision).strip()} | {_pct(r.groundedness).strip()} |"
+                f"| {_pct(r.citation_precision).strip()} | {_pct(r.groundedness).strip()} "
+                f"| {r.context_papers} |"
             )
     return "\n".join(lines)
 
@@ -95,6 +113,8 @@ def to_dict(report: EvalReport) -> dict:
             "citation_precision": report.citation_precision,
             "citation_recall": report.citation_recall,
             "groundedness": report.groundedness,
+            "context_recall": report.context_recall,
+            "paper_coverage": report.paper_coverage,
             "refusal_recall": ref.refusal_recall,
             "refusal_precision": ref.refusal_precision,
             "answer_accuracy": ref.answer_accuracy,
@@ -118,6 +138,11 @@ def to_dict(report: EvalReport) -> dict:
                 "citation_precision": r.citation_precision,
                 "citation_recall": r.citation_recall,
                 "groundedness": r.groundedness,
+                "kind": r.case.kind,
+                "best_score": r.best_score,
+                "context_ids": r.context_ids,
+                "context_recall": r.context_recall,
+                "paper_coverage": r.paper_coverage,
             }
             for r in report.results
         ],

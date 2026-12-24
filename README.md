@@ -147,7 +147,10 @@ or a torch-free run, set `CENTRALDOGMA_EMBEDDER=hashing` (deterministic, not sem
 `python -m ingest.pdf paper.pdf --model layout.pt` turns a raw PDF into the same
 cited-answer index used for the PMC demo — OCR (docTR) for scanned pages, a
 YOLO/DETR layout model for reading order + figures. Deps: `pip install -r
-requirements-ingest.txt`. This is sub-project 1 of the "analyze any paper" build.
+requirements-ingest.txt`. For the layout model, download `yolov8s-doclaynet.pt`
+from [hantian/yolo-doclaynet](https://huggingface.co/hantian/yolo-doclaynet).
+Tried on five PLOS papers and a simulated scan of one; other publishers' layouts
+are untested.
 
 ### Async PDF upload (experimental)
 

@@ -32,3 +32,14 @@ def test_text_for_page_uses_native_when_present():
 def test_text_for_page_falls_back_to_ocr_when_sparse():
     out = text_for_page(_page([]), FakeOcr())
     assert len(out) == 1 and out[0].text == "ocr text here"
+
+
+def test_ocr_model_is_not_loaded_until_a_page_needs_it(monkeypatch):
+    import ingest.pdf.ocr as ocr
+
+    def fail():
+        raise AssertionError("loaded for a page that has text")
+
+    monkeypatch.setattr(ocr, "_doctr_model", fail)
+    page = _page(["this page already has plenty of embedded text"])
+    assert text_for_page(page, ocr.DoctrOcr()) == page.native_text

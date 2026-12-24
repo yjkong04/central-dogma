@@ -1,8 +1,8 @@
 from PIL import Image
 
-from ingest.pdf.assemble import assemble
+from ingest.pdf.assemble import assemble, guess_title, join_blocks
 from ingest.pdf.caption import CaptionTextUnderstander
-from ingest.pdf.types import Page, Region, TextBlock
+from ingest.pdf.types import SOFT_HYPHEN, Page, Region, TextBlock
 
 
 def _page(w=100, h=100):
@@ -86,3 +86,85 @@ def test_leading_text_before_any_title_gets_untitled_section():
     assert "Leading para." in paper.sections[0].text
     assert paper.sections[1].title == "Heading"
     assert "Body." in paper.sections[1].text
+
+
+def _at(text, x0, y0, x1, y1):
+    return TextBlock(text=text, bbox=(x0, y0, x1, y1), page=0)
+
+
+def _assemble(regions, text, w=1000, h=1000):
+    return assemble("pdf-abc", None, [_page(w, h)], {0: text}, {0: regions},
+                    CaptionTextUnderstander())
+
+
+def test_columns_are_read_one_after_the_other():
+    # Heading across the page, two columns, then a table across both.
+    boxes = [("title", "Methods", 0, 0, 1000, 50),
+             ("text", "one", 0, 60, 480, 300), ("text", "three", 520, 60, 1000, 200),
+             ("text", "two", 0, 310, 480, 500), ("text", "four", 520, 210, 1000, 500),
+             ("text", "five", 0, 520, 1000, 600)]
+    paper = _assemble([Region(k, tuple(b), 0) for k, _, *b in boxes],
+                      [_at(t, *b) for _, t, *b in boxes])
+    assert paper.sections[0].text == "one two three four five"
+
+
+def test_text_reported_twice_is_kept_once():
+    regions = [Region("text", (0, 0, 500, 100), 0), Region("text", (0, 5, 490, 100), 0)]
+    paper = _assemble(regions, [_at("Only once.", 0, 40, 200, 60)])
+    assert paper.sections[0].text == "Only once."
+
+
+def test_running_heads_and_bare_links_are_left_out():
+    regions = [Region("margin", (0, 0, 1000, 20), 0), Region("text", (0, 50, 1000, 100), 0),
+               Region("text", (0, 120, 1000, 140), 0)]
+    paper = _assemble(regions, [_at("Journal 0696", 0, 0, 300, 20), _at("Body.", 0, 60, 300, 80),
+                                _at("doi:10.1371/journal.pbio.1.g002", 0, 120, 300, 140)])
+    assert [s.text for s in paper.sections] == ["Body."]
+
+
+def test_caption_labelled_as_text_is_preferred_over_a_legend():
+    regions = [Region("figure", (0, 100, 500, 400), 0), Region("caption", (0, 405, 500, 420), 0),
+               Region("text", (0, 430, 500, 480), 0)]
+    paper = _assemble(regions, [_at("u=0.05 u=0.20", 0, 405, 500, 420),
+                                _at("Figure 1. Effect of bias.", 0, 430, 500, 480)])
+    assert paper.figures[0].caption == "Figure 1. Effect of bias."
+    assert paper.figures[0].label == "Figure 1"
+
+
+def test_caption_outside_every_region_is_recovered():
+    regions = [Region("figure", (0, 100, 500, 400), 0)]
+    paper = _assemble(regions, [_at("Fig", 0, 410, 30, 425), _at("1.", 35, 410, 50, 425),
+                                _at("Traps", 55, 410, 90, 425)])
+    assert paper.figures[0].caption == "Fig 1. Traps"
+
+
+def test_a_sentence_about_a_figure_is_not_its_caption():
+    regions = [Region("figure", (0, 100, 500, 400), 0), Region("text", (0, 410, 500, 450), 0)]
+    paper = _assemble(regions, [_at("Figure 2 shows the decline.", 0, 410, 500, 450)])
+    assert paper.figures[0].label is None
+    assert "Figure 2 shows" in paper.sections[0].text
+
+
+def test_a_caption_in_another_column_is_not_used():
+    regions = [Region("figure", (0, 100, 480, 400), 0), Region("caption", (520, 100, 1000, 150), 0)]
+    paper = _assemble(regions, [_at("Figure 3. Elsewhere.", 520, 100, 1000, 150)])
+    assert paper.figures[0].label is None
+
+
+def test_uncaptioned_logo_is_not_a_figure():
+    assert _assemble([Region("figure", (0, 0, 120, 50), 0)], []).figures == []
+
+
+def test_broken_words_are_rejoined():
+    blocks = [_at("differ" + SOFT_HYPHEN, 0, 0, 1, 1), _at("ent signifi", 0, 0, 1, 1),
+              _at("cance", 0, 0, 1, 1), _at(", a wi-fi test", 0, 0, 1, 1)]
+    assert join_blocks(blocks) == "different significance, a wi-fi test"
+
+
+def test_title_is_the_largest_heading_on_the_first_page():
+    regions = [Region("title", (0, 0, 300, 20), 0), Region("title", (0, 40, 900, 80), 0),
+               Region("title", (0, 100, 300, 120), 0)]
+    text = [_at("RESEARCH ARTICLE", 0, 2, 300, 18), _at("Insects are declining", 0, 40, 900, 80),
+            _at("Abstract", 0, 102, 300, 118)]
+    assert guess_title(regions, text) == "Insects are declining"
+    assert guess_title([], text) is None

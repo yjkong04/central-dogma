@@ -25,6 +25,13 @@ RUN pip install --no-cache-dir torch torchvision --index-url https://download.py
 COPY models/layout.pt /opt/models/layout.pt
 ENV CENTRALDOGMA_LAYOUT_CHECKPOINT_PATH=/opt/models/layout.pt
 
+# Bake the OCR weights too. Otherwise docTR downloads them into the home folder on
+# first use, and Lambda's file system is read-only outside /tmp.
+ENV DOCTR_CACHE_DIR=/opt/models/doctr
+RUN python -c "from doctr.models import ocr_predictor; ocr_predictor(pretrained=True)" \
+ && chmod -R a+rX /opt/models/doctr
+ENV YOLO_CONFIG_DIR=/tmp
+
 COPY api ${LAMBDA_TASK_ROOT}/api
 COPY ingest ${LAMBDA_TASK_ROOT}/ingest
 COPY worker ${LAMBDA_TASK_ROOT}/worker

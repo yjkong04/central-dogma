@@ -38,10 +38,14 @@ def test_upsert_deletes_then_batch_inserts_in_a_transaction():
         figure_records=[{"source_id": "A:fig0", "section": None,
                          "figure_label": "Figure 1", "image_uri": "u",
                          "text": "cap", "embedding": [0.2] * 1024}],
+        title="Paper A",
     )
     kinds = [c[0] for c in fake.calls]
     assert kinds[0] == "begin"
     assert kinds[-1] == "commit"
+    paper_insert = next(c[1] for c in fake.calls
+                        if c[0] == "exec" and "INSERT INTO papers" in c[1]["sql"])
+    assert {"name": "title", "value": {"stringValue": "Paper A"}} in paper_insert["parameters"]
     # a delete for the paper happened before inserts
     execs = [c for c in fake.calls if c[0] == "exec"]
     assert any("DELETE FROM text_chunks" in c[1]["sql"] for c in execs)

@@ -21,9 +21,10 @@ class FakeEmbedder:
 
 class FakeStore:
     def __init__(self):
-        self.upserts = []
-    def upsert_paper(self, paper_id, text_records, figure_records):
+        self.upserts, self.titles = [], []
+    def upsert_paper(self, paper_id, text_records, figure_records, title=None):
         self.upserts.append((paper_id, text_records, figure_records))
+        self.titles.append(title)
 
 
 class RecordingStatus:
@@ -83,6 +84,7 @@ def test_happy_path_upserts_and_marks_done(wired):
     wh.handler({"Records": [{"body": json.dumps(MSG)}]}, None)
     assert len(store.upserts) == 1
     pid, text_records, figure_records = store.upserts[0]
+    assert store.titles == ["t"]
     assert pid == "pdf-abc"                          # content id, from parse_pdf
     assert figure_records[0]["image_uri"] == "https://cdn/figures/pdf-abc/fig0.png"
     assert status.marks == [("B1", "batch-B1-0", "done", None)]   # status id from the message

@@ -3,21 +3,22 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { AnswerView } from "./AnswerView";
 import type { Citation } from "@/lib/types";
 
-const cites: Citation[] = [
-  { modality: "figure", paper_id: "P", source_id: "P:fig3", section: "Results", figure_label: "Figure 3", image_uri: null, snippet: "c", score: 0.7 },
-];
+const text = (id: string): Citation => ({
+  modality: "text", paper_id: "P", source_id: id, section: "Results", figure_label: null, image_uri: null, snippet: id, score: 0.9,
+});
+const cites = [text("c1"), text("c2")];
 
 describe("AnswerView", () => {
-  it("renders a resolvable marker as a button and reports its sources on click", () => {
-    const onHover = vi.fn();
-    render(<AnswerView answer="It plateaus [Figure 3]." citations={cites} activeSourceIds={[]} onHoverSources={onHover} />);
-    const btn = screen.getByRole("button", { name: "Figure 3" });
-    fireEvent.click(btn);
-    expect(onHover).toHaveBeenCalledWith(["P:fig3"]);
+  it("gives each source behind a marker its own numbered button", () => {
+    const onOpen = vi.fn();
+    render(<AnswerView answer="It plateaus [Results]." citations={cites} activeSourceId="c1" onOpenSource={onOpen} />);
+    expect(screen.getByRole("button", { name: "Open source 1, Results" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Open source 2, Results" }));
+    expect(onOpen).toHaveBeenCalledWith("c2");
   });
-  it("shows the no-markers note when the answer has none", () => {
-    render(<AnswerView answer="Plain prose." citations={cites} activeSourceIds={[]} onHoverSources={() => {}} />);
+  it("says so when the answer marks no sources", () => {
+    render(<AnswerView answer="Plain prose." citations={cites} activeSourceId={null} onOpenSource={() => {}} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText(/inline highlighting activates/i)).toBeInTheDocument();
+    expect(screen.getByText(/doesn't mark which source/i)).toBeInTheDocument();
   });
 });

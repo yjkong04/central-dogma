@@ -28,6 +28,7 @@ class Citation(BaseModel):
 
     modality: Modality
     paper_id: str = Field(..., description="Corpus id of the source paper, e.g. a PMC id")
+    paper_title: str | None = Field(None, description="Title of the source paper, when known")
     source_id: str = Field(..., description="Chunk id (text) or figure id (figure)")
     section: str | None = Field(None, description="Section the passage/figure lives in")
     figure_label: str | None = Field(None, description="Human label, e.g. 'Figure 3'")

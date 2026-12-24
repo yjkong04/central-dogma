@@ -99,14 +99,15 @@ curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
 
 A local viewer renders the cited answer with an evidence panel of source cards;
 clicking a claim highlights the passage or figure it came from (and vice-versa).
-It talks to the API through a same-origin proxy route, so the backend is
-unchanged and no CORS setup is needed.
+It calls the API directly at `NEXT_PUBLIC_API_URL`; the API allows cross-origin
+requests by default.
 
 ```bash
 # Terminal 1 — backend (demo store, zero DB):
 uvicorn api.main:app --reload
 # Terminal 2 — frontend:
-cd frontend && npm install && npm run dev   # http://localhost:3000
+cd frontend && npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev   # http://localhost:3000
 ```
 
 <!-- Demo GIF to be added: docs/viewer-demo.gif -->

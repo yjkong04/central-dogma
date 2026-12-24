@@ -35,7 +35,7 @@ def main() -> None:
         by_paper[r["paper_id"]].append(r)
     for paper_id, recs in by_paper.items():
         text, figs = split_records(recs)
-        store.upsert_paper(paper_id, text, figs)
+        store.upsert_paper(paper_id, text, figs, title=recs[0].get("paper_title"))
         print(f"  seeded {paper_id}: {len(text)} text, {len(figs)} figures")
     print(f"seeded {len(by_paper)} papers")
 

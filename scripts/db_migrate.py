@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+from api.store_aurora import PUBLIC_PAPERS_SQL
+
 DDL = [
     "CREATE EXTENSION IF NOT EXISTS vector",
     "CREATE TABLE IF NOT EXISTS papers (paper_id text PRIMARY KEY, title text)",
@@ -16,10 +18,15 @@ DDL = [
      "image_bytes bytea, caption_embedding vector(1024))"),
     "CREATE INDEX IF NOT EXISTS text_chunks_paper ON text_chunks (paper_id)",
     "CREATE INDEX IF NOT EXISTS figures_paper ON figures (paper_id)",
-    ("CREATE INDEX IF NOT EXISTS text_chunks_hnsw ON text_chunks "
-     "USING hnsw (embedding vector_cosine_ops)"),
-    ("CREATE INDEX IF NOT EXISTS figures_hnsw ON figures "
-     "USING hnsw (caption_embedding vector_cosine_ops)"),
+    # The vector indexes cover the public corpus only. With uploads in them, an
+    # unscoped search could spend its candidates on rows its filter then drops.
+    # A search scoped to a paper uses the paper_id index and ranks exactly.
+    "DROP INDEX IF EXISTS text_chunks_hnsw",
+    "DROP INDEX IF EXISTS figures_hnsw",
+    ("CREATE INDEX IF NOT EXISTS text_chunks_public_hnsw ON text_chunks "
+     f"USING hnsw (embedding vector_cosine_ops) WHERE {PUBLIC_PAPERS_SQL}"),
+    ("CREATE INDEX IF NOT EXISTS figures_public_hnsw ON figures "
+     f"USING hnsw (caption_embedding vector_cosine_ops) WHERE {PUBLIC_PAPERS_SQL}"),
 ]
 
 

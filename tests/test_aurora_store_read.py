@@ -63,6 +63,13 @@ def test_unscoped_search_leaves_out_uploaded_papers():
     assert "NOT LIKE" not in fake.calls[-1]["sql"]
 
 
+def test_vector_indexes_cover_exactly_what_an_unscoped_search_reads():
+    from scripts.db_migrate import DDL
+    indexes = [s for s in DDL if "USING hnsw" in s]
+    assert len(indexes) == 2
+    assert all(s.endswith(f"WHERE {sa.PUBLIC_PAPERS_SQL}") for s in indexes)
+
+
 def test_empty_paper_ids_returns_empty_without_querying():
     fake = FakeRds([{"chunk_id": "x"}])
     hits = _store(fake).search_text("alpha", k=3, paper_ids=[])

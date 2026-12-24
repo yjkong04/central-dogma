@@ -22,6 +22,10 @@ if TYPE_CHECKING:
 _SLEEP = time.sleep
 _MAX_RESUME_RETRIES = 5
 
+# Also the predicate of the partial vector indexes in scripts/db_migrate.py.
+# Postgres only uses those when a query repeats it, so keep the two the same.
+PUBLIC_PAPERS_SQL = f"paper_id NOT LIKE '{UPLOAD_PAPER_PREFIX}%'"
+
 
 class StoreUnavailable(Exception):
     """Raised when the Aurora cluster is resuming and retries are exhausted."""
@@ -94,7 +98,7 @@ class AuroraVectorStore:
     def _filter_clause(self, paper_ids, params) -> str:
         if paper_ids is None:
             # Someone's upload must never surface in a question about the corpus.
-            return f" AND paper_id NOT LIKE '{UPLOAD_PAPER_PREFIX}%'"
+            return f" AND {PUBLIC_PAPERS_SQL}"
         names = []
         for i, pid in enumerate(paper_ids):
             n = f"pid{i}"

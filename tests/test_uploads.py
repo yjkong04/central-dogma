@@ -20,6 +20,7 @@ NOW = datetime(2026, 9, 15, 12, 0, tzinfo=timezone.utc)
 @pytest.fixture
 def wired(monkeypatch):
     monkeypatch.setenv("CENTRALDOGMA_UPLOADS_BUCKET", "cd-uploads")
+    monkeypatch.setenv("CENTRALDOGMA_STORE_BACKEND", "aurora")
     get_settings.cache_clear()
     fake_s3 = FakeS3()
     monkeypatch.setattr(up, "_s3", lambda: fake_s3)
@@ -47,11 +48,25 @@ def test_create_batch_pdf_uses_pdf_extension_and_pdf_limit(wired):
     assert wired.calls[0]["Conditions"][0][2] == 20 * 1_048_576
 
 
-def test_create_batch_raises_when_cap_reached(monkeypatch):
-    monkeypatch.setattr(up, "_s3", lambda: FakeS3())
+def test_create_batch_raises_when_cap_reached(wired, monkeypatch):
     monkeypatch.setattr(up.status_store, "reserve_upload_slot", lambda day, cap, ttl_epoch: False)
     with pytest.raises(up.UploadCapReached):
         up.create_batch("x.zip", "zip", now=NOW)
+
+
+def test_uploads_need_a_bucket_and_the_aurora_store(wired, monkeypatch):
+    assert up.upload_limits() == {"max_pdf_mb": 20, "max_zip_mb": 25, "max_pdfs_per_zip": 20}
+    monkeypatch.setenv("CENTRALDOGMA_STORE_BACKEND", "file")
+    get_settings.cache_clear()
+    assert up.upload_limits() is None
+    with pytest.raises(up.UploadsDisabled):
+        up.create_batch("x.pdf", "pdf", now=NOW)
+
+
+def test_get_batch_reports_why_an_upload_was_rejected(monkeypatch):
+    monkeypatch.setattr(up.status_store, "read_batch", lambda bid: {
+        "batch": {"batch_id": bid, "state": "failed", "error": "no PDF found in archive"}, "papers": []})
+    assert up.get_batch("b1")["error"] == "no PDF found in archive"
 
 
 def test_get_batch_shapes_status(monkeypatch):

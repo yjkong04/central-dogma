@@ -32,6 +32,8 @@ class RecordingStore:
         self.papers, self.totals, self.failed = [], [], []
     def put_paper(self, batch_id, paper_id, filename, state="pending"):
         self.papers.append((batch_id, paper_id, filename))
+    def batch_filename(self, batch_id):
+        return "My paper.pdf"
     def set_batch_total(self, batch_id, total, state="running"):
         self.totals.append((batch_id, total, state))
     def mark_batch_failed(self, batch_id, error):
@@ -82,6 +84,8 @@ def test_single_pdf_event_is_batch_of_one(wired, monkeypatch):
     disp.handler(_event("uploads/B2.pdf"), None)
     assert store.totals == [("B2", 1, "running")]
     assert len(sqs.sent) == 1
+    assert store.papers == [("B2", "batch-B2-0", "My paper.pdf")]
+    assert sqs.sent[0][1]["filename"] == "My paper.pdf"
 
 
 def test_invalid_zip_marks_batch_failed_and_sends_nothing(wired, monkeypatch):

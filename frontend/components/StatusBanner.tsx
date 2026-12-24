@@ -6,10 +6,13 @@ import styles from "./StatusBanner.module.css";
 export function StatusBanner({
   response,
   error,
+  scoped = false,
   onRetry,
 }: {
   response: AskResponse | null;
   error: string | null;
+  /** The question was limited to one paper. */
+  scoped?: boolean;
   onRetry: () => void;
 }) {
   if (error) {
@@ -26,7 +29,9 @@ export function StatusBanner({
   if (response.status === "refused") {
     return (
       <div role="status" className={styles.banner}>
-        <p className={styles.heading}>The papers in this collection don&apos;t support an answer</p>
+        <p className={styles.heading}>
+          {scoped ? "This paper doesn't support an answer" : "The papers in this collection don't support an answer"}
+        </p>
         <p>
           Nothing relevant enough was found, so no answer was written. Try naming a specific gene, method,
           disease or figure.

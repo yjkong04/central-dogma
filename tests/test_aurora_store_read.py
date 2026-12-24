@@ -53,6 +53,16 @@ def test_search_text_with_paper_ids_adds_in_clause():
     assert params["pid1"]["stringValue"] == "B"
 
 
+def test_unscoped_search_leaves_out_uploaded_papers():
+    fake = FakeRds([])
+    store = _store(fake)
+    store.search_text("alpha", k=3)
+    store.search_figures("alpha", k=3)
+    assert all("paper_id NOT LIKE 'batch-%'" in c["sql"] for c in fake.calls)
+    store.search_text("alpha", k=3, paper_ids=["batch-B1-0"])
+    assert "NOT LIKE" not in fake.calls[-1]["sql"]
+
+
 def test_empty_paper_ids_returns_empty_without_querying():
     fake = FakeRds([{"chunk_id": "x"}])
     hits = _store(fake).search_text("alpha", k=3, paper_ids=[])

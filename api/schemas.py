@@ -57,6 +57,19 @@ class AskResponse(BaseModel):
     sections_covered: int = 0
 
 
+class UploadLimits(BaseModel):
+    max_pdf_mb: int
+    max_zip_mb: int
+    max_pdfs_per_zip: int
+
+
+class HealthResponse(BaseModel):
+    status: str
+    backend: str
+    generator: str
+    uploads: UploadLimits | None = Field(None, description="None where uploads aren't available")
+
+
 class UploadRequest(BaseModel):
     filename: str
     kind: Literal["zip", "pdf"] = "zip"
@@ -85,4 +98,5 @@ class BatchStatusResponse(BaseModel):
     total: int
     done: int
     failed: int
+    error: str | None = None  # why the whole upload was rejected, if it was
     papers: list[PaperState]

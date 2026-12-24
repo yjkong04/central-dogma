@@ -85,7 +85,8 @@ def test_happy_path_upserts_and_marks_done(wired):
     assert len(store.upserts) == 1
     pid, text_records, figure_records = store.upserts[0]
     assert store.titles == ["t"]
-    assert pid == "pdf-abc"                          # content id, from parse_pdf
+    assert pid == "batch-B1-0"                       # the id /batches reports, so /ask can target it
+    assert all(r["source_id"].startswith("batch-B1-0:") for r in text_records + figure_records)
     assert figure_records[0]["image_uri"] == "https://cdn/figures/pdf-abc/fig0.png"
     assert status.marks == [("B1", "batch-B1-0", "done", None)]   # status id from the message
     assert status.bumps == [("B1", 1, 0)]
@@ -96,9 +97,28 @@ def test_failure_marks_failed_and_reraises(wired, monkeypatch):
     monkeypatch.setattr(wh, "parse_pdf", lambda path, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
     with pytest.raises(RuntimeError):
         wh.handler({"Records": [{"body": json.dumps(MSG)}]}, None)
-    assert status.marks == [("B1", "batch-B1-0", "failed", "boom")]
+    assert status.marks == [("B1", "batch-B1-0", "failed", "the paper could not be processed")]
     assert status.bumps == [("B1", 0, 1)]
     assert store.upserts == []
+
+
+def test_unreadable_pdf_keeps_its_reason(wired, monkeypatch):
+    from ingest.pdf.types import PdfIngestError
+    status, _ = wired
+    monkeypatch.setattr(wh, "parse_pdf",
+                        lambda path, **kw: (_ for _ in ()).throw(PdfIngestError("cannot open PDF")))
+    with pytest.raises(PdfIngestError):
+        wh._ingest_one(dict(MSG))
+    assert status.marks[0][3] == "cannot open PDF"
+
+
+def test_untitled_paper_is_named_after_its_file(wired, monkeypatch):
+    _, store = wired
+    paper = _paper()
+    paper.title = None
+    monkeypatch.setattr(wh, "parse_pdf", lambda path, **kw: paper)
+    wh._ingest_one(dict(MSG))
+    assert store.titles == ["a.pdf"]
 
 
 def test_redelivered_message_does_not_double_bump_counters(wired):
@@ -127,8 +147,8 @@ def test_redelivered_failure_does_not_double_bump_counters(wired, monkeypatch):
         with pytest.raises(RuntimeError):
             wh._ingest_one(msg)
     assert status.marks == [
-        ("B1", "batch-B1-0", "failed", "boom"),
-        ("B1", "batch-B1-0", "failed", "boom"),
+        ("B1", "batch-B1-0", "failed", "the paper could not be processed"),
+        ("B1", "batch-B1-0", "failed", "the paper could not be processed"),
     ]
     assert status.bumps == [("B1", 0, 1)]
     assert store.upserts == []

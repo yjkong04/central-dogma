@@ -1,5 +1,5 @@
 import { useState, type Ref } from "react";
-import { paperTitle, paperUrl, sourcePlace } from "@/lib/sources";
+import { paperTitle, paperUrl, publicPaperId, sourcePlace } from "@/lib/sources";
 import type { Citation } from "@/lib/types";
 import styles from "./SourceReader.module.css";
 
@@ -63,7 +63,7 @@ export function SourceReader({
         <h2 className={styles.paper}>{title}</h2>
         <p className={styles.place}>
           {sourcePlace(citation)}
-          {title !== citation.paper_id && <span className={styles.paperId}>{citation.paper_id}</span>}
+          {publicPaperId(citation) && <span className={styles.paperId}>{citation.paper_id}</span>}
         </p>
         {citation.modality === "figure" && <Figure key={citation.source_id} citation={citation} />}
         <p className={styles.snippet}>{citation.snippet}</p>

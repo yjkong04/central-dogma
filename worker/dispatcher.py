@@ -15,6 +15,7 @@ import boto3
 
 from api import status_store
 from api.config import get_settings
+from api.status_store import upload_paper_id
 from worker.plan_batch import PlanError, PlanLimits, plan_batch
 
 _s3_client = None
@@ -55,16 +56,20 @@ def _dispatch_one(bucket: str, key: str) -> None:
         status_store.mark_batch_failed(batch_id, str(exc))
         return
 
+    # A lone PDF arrives under its S3 key; the name the person gave it is on the batch.
+    uploaded_name = status_store.batch_filename(batch_id) if kind == "pdf" else None
+
     for i, entry in enumerate(entries):
+        filename = uploaded_name or entry.filename
         paper_key = f"papers/{batch_id}/{i}.pdf"
-        paper_id = f"batch-{batch_id}-{i}"
+        paper_id = upload_paper_id(batch_id, i)
         _s3().put_object(Bucket=bucket, Key=paper_key, Body=entry.data)
-        status_store.put_paper(batch_id, paper_id, entry.filename)
+        status_store.put_paper(batch_id, paper_id, filename)
         _sqs().send_message(
             QueueUrl=settings.uploads_queue_url,
             MessageBody=json.dumps({
                 "batch_id": batch_id, "paper_key": paper_key,
-                "paper_id": paper_id, "filename": entry.filename,
+                "paper_id": paper_id, "filename": filename,
             }),
         )
     status_store.set_batch_total(batch_id, total=len(entries), state="running")

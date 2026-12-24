@@ -21,6 +21,7 @@ from ingest.chunk import chunk_paper
 from ingest.crops import ensure_fig_ids, store_crops
 from ingest.pdf import parse_pdf
 from ingest.pdf.layout import YoloLayoutDetector
+from ingest.pdf.types import PdfIngestError
 from ingest.pipeline_records import build_records
 
 _s3_client = None
@@ -61,6 +62,12 @@ def _get_store():
     return _store
 
 
+def _public_error(exc: Exception) -> str:
+    # /batches is public, and AWS errors name accounts and resources. The full
+    # error still reaches the logs, since _ingest_one re-raises.
+    return str(exc) if isinstance(exc, PdfIngestError) else "the paper could not be processed"
+
+
 def _ingest_one(msg: dict) -> None:
     s = get_settings()
     batch_id, status_id = msg["batch_id"], msg["paper_id"]
@@ -69,6 +76,10 @@ def _ingest_one(msg: dict) -> None:
         with open("/tmp/paper.pdf", "wb") as fh:
             fh.write(obj["Body"].read())
         paper = parse_pdf("/tmp/paper.pdf", layout=_layout_detector())
+        # Store the paper under its upload id, not its content hash: that is the
+        # id the uploader sees in /batches and asks about, and two people
+        # uploading the same PDF don't overwrite each other.
+        paper.paper_id = status_id
         ensure_fig_ids(paper)
         chunks = chunk_paper(paper)
         embeddings = _get_embedder().embed([c.content for c in chunks])
@@ -76,11 +87,11 @@ def _ingest_one(msg: dict) -> None:
                                 s.figures_bucket, s.figures_base_url)
         text_records, figure_records = build_records(paper, chunks, embeddings, crop_urls)
         _get_store().upsert_paper(paper.paper_id, text_records, figure_records,
-                                  title=paper.title)
+                                  title=paper.title or msg.get("filename"))
         if status_store.mark_paper(batch_id, status_id, "done"):
             status_store.bump_counters(batch_id, done=1)
     except Exception as exc:
-        if status_store.mark_paper(batch_id, status_id, "failed", error=str(exc)):
+        if status_store.mark_paper(batch_id, status_id, "failed", error=_public_error(exc)):
             status_store.bump_counters(batch_id, failed=1)
         raise
 

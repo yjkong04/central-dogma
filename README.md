@@ -77,7 +77,7 @@ Multi-paper synthesis across the whole corpus, PDF layout parsing beyond what th
 ## Status
 Weeks 1–6 done: the API runs on a built-in demo store with zero setup, **and** on a real corpus — PubMed Central Open Access papers ingested into pgvector, answered by dense (HNSW cosine) retrieval, multi-hop context assembly, and a local vision-language model, with citations to real passages and figures. An evaluation harness scores retrieval, groundedness, and refusal, and drives a comparison across candidate local VLMs. A **Next.js viewer** renders the grounded answer with inline citations and an evidence panel, so clicking a claim highlights the passage or figure it came from. A fully-managed **live demo on AWS** (Bedrock generation/embeddings, Lambda API, static frontend on S3/CloudFront) is ready to deploy — see [Live demo](#live-demo) above.
 
-**"Analyze any paper" build (in progress):** a self-hosted CV/ML pipeline (`ingest.pdf`, sub-project 1) turns an arbitrary PDF into the same indexed shape as the PMC path — see [Ingest any PDF](#ingest-any-pdf-experimental). The async side (sub-projects 3a/3b-i) adds a durable, rate-limited upload API and an S3-triggered dispatcher that fans a `.zip` of PDFs onto SQS per-paper — see [Async PDF upload](#async-pdf-upload-experimental). The SQS-consuming worker that actually runs ingestion end-to-end (sub-project 3b-ii) is the next slice; until it lands, dispatched papers reach `pending` but don't yet process.
+**"Analyze any paper" build (in progress):** a self-hosted CV/ML pipeline (`ingest.pdf`, sub-project 1) turns an arbitrary PDF into the same indexed shape as the PMC path — see [Ingest any PDF](#ingest-any-pdf-experimental). The async side (sub-projects 3a/3b-i) adds a durable, rate-limited upload API and an S3-triggered dispatcher that fans a `.zip` of PDFs onto SQS per-paper, and a container worker (3b-ii) that parses, embeds and stores each one. The viewer has an upload screen, and a question can be limited to an uploaded paper — see [Async PDF upload](#async-pdf-upload-experimental). This path is tested against simulated AWS services and has not been deployed yet.
 
 ## Quickstart
 
@@ -176,11 +176,25 @@ curl -s localhost:8000/batches/<batch_id> | python3 -m json.tool
 
 Once the object lands in S3, a dispatcher Lambda unzips it, validates each
 PDF (count/size caps, decompression-bomb guarded), and fans one SQS message
-per PDF with per-paper status tracked in DynamoDB. Deploys via the additive
-IaC slice in `deploy/template.yaml` (uploads bucket, `batches`/`papers`
-tables, SQS + DLQ). The worker that consumes those SQS messages and actually
-runs `parse_pdf` → embed → store end-to-end (sub-project 3b-ii) isn't wired
-up yet, so dispatched papers currently sit at `pending`.
+per PDF with per-paper status tracked in DynamoDB. A container worker then runs
+`parse_pdf` → embed → store. Deploys via `deploy/template.yaml` (uploads and
+figures buckets, `batches`/`papers` tables, SQS + DLQ, worker image).
+
+A finished paper keeps the `paper_id` that `/batches` reports, so it can be asked
+about directly:
+
+```bash
+curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
+  -d '{"question": "What was measured?", "paper_id": "batch-<batch_id>-0"}'
+```
+
+Uploaded papers never appear in questions that don't name them. Anyone holding
+the (random) id can ask about the paper, and uploads aren't deleted
+automatically yet.
+
+Uploads need `CENTRALDOGMA_UPLOADS_BUCKET` and the `aurora` store. `/health`
+reports the limits under `uploads`, or `null` where uploads aren't available, in
+which case the viewer hides the upload screen.
 
 ## Evaluation
 

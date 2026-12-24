@@ -17,11 +17,13 @@ from .config import get_settings
 from .generation import Generator, build_generator
 from .pipeline import answer_question
 from .ratelimit import DailyCapMiddleware
-from .schemas import AskRequest, AskResponse, UploadRequest, UploadResponse, BatchStatusResponse
+from .schemas import (
+    AskRequest, AskResponse, BatchStatusResponse, HealthResponse, UploadRequest, UploadResponse,
+)
 from .store import DemoStore, PgVectorStore, Store
 from .store_aurora import StoreUnavailable
 from . import uploads
-from .uploads import UploadCapReached, BatchNotFound
+from .uploads import BatchNotFound, UploadCapReached, UploadsDisabled
 
 logger = logging.getLogger("centraldogma.api")
 
@@ -43,6 +45,11 @@ async def _store_unavailable_handler(request, exc):
 @app.exception_handler(UploadCapReached)
 async def _upload_cap_handler(request, exc):
     return JSONResponse(status_code=429, content={"detail": str(exc) or "daily upload limit reached"})
+
+
+@app.exception_handler(UploadsDisabled)
+async def _uploads_disabled_handler(request, exc):
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
 @app.exception_handler(BatchNotFound)
@@ -123,9 +130,10 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "backend": _store.name, "generator": get_settings().generator}
+@app.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    return HealthResponse(status="ok", backend=_store.name, generator=get_settings().generator,
+                          uploads=uploads.upload_limits())
 
 
 @app.post("/ask", response_model=AskResponse)

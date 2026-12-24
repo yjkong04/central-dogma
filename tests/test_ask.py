@@ -16,6 +16,7 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+    assert r.json()["uploads"] is None  # the demo store can't take uploads
 
 
 def test_answerable_question_is_cited():

@@ -6,3 +6,6 @@
 .button { height: 40px; padding: 0 20px; border: none; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
 .button:hover:not(:disabled) { background: var(--accent-hover); }
 .button:disabled { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+.scope { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin: 0 0 8px; font-size: 0.875rem; }
+.scopeName { min-width: 0; overflow-wrap: anywhere; }
+.scope button { padding: 0; border: none; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }

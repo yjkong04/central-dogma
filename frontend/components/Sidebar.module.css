@@ -23,3 +23,4 @@
   .lists, .lists[data-open="false"] { flex: 1; display: flex; flex-direction: column; padding: 4px 18px 18px; }
   .code { margin-top: auto; padding-top: 24px; }
 }
+.upload { color: var(--accent); font-weight: 600; }

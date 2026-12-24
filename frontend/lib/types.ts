@@ -25,5 +25,35 @@ export interface AskRequest {
   question: string;
   top_k_text?: number;
   top_k_figures?: number;
+  /** Answer from this paper only. */
+  paper_id?: string;
 }
 
+
+export interface UploadLimits {
+  max_pdf_mb: number;
+  max_zip_mb: number;
+  max_pdfs_per_zip: number;
+}
+
+export interface PresignedPost {
+  url: string;
+  fields: Record<string, string>;
+}
+
+export interface BatchPaper {
+  paper_id: string;
+  filename: string;
+  state: string; // "pending" | "done" | "failed"
+  error: string | null;
+}
+
+export interface BatchStatus {
+  batch_id: string;
+  state: string;
+  total: number;
+  done: number;
+  failed: number;
+  error: string | null;
+  papers: BatchPaper[];
+}

@@ -11,6 +11,11 @@ export function paperTitle(c: Citation): string {
   return c.paper_title || c.paper_id;
 }
 
+// Ids of uploaded papers are random and mean nothing to a reader.
+export function publicPaperId(c: Citation): string | null {
+  return c.paper_title && !c.paper_id.startsWith("batch-") ? c.paper_id : null;
+}
+
 // Where in the paper the source sits: "Figure 3", or the section name.
 export function sourcePlace(c: Citation): string {
   return c.figure_label || c.section || (c.modality === "figure" ? "Figure" : "Passage");

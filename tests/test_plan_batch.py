@@ -103,3 +103,12 @@ def test_corrupt_zip_raises_invalid_archive():
         plan_batch(b"this is not a zip", "zip", LIMITS)
     assert isinstance(exc_info.value, InvalidArchive)
     assert isinstance(exc_info.value, PlanError)
+
+
+def test_mac_metadata_stubs_are_skipped_and_folders_dropped_from_names():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("papers/a.pdf", b"A")
+        z.writestr("__MACOSX/papers/._a.pdf", b"stub")
+    entries = plan_batch(buf.getvalue(), "zip", PlanLimits(max_pdfs_per_zip=1, max_pdf_mb=1))
+    assert [(e.filename, e.data) for e in entries] == [("a.pdf", b"A")]

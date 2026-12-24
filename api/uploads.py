@@ -21,6 +21,10 @@ class UploadCapReached(Exception):
     pass
 
 
+class UploadsDisabled(Exception):
+    pass
+
+
 class BatchNotFound(Exception):
     pass
 
@@ -32,8 +36,23 @@ def _s3():
     return _s3_client
 
 
+def upload_limits() -> dict | None:
+    """Limits to show before an upload, or None where uploads can't work.
+
+    Uploaded papers are written to Aurora, so an API serving any other store
+    could accept a file but never answer from it.
+    """
+    s = get_settings()
+    if not s.uploads_bucket or s.store_backend != "aurora":
+        return None
+    return {"max_pdf_mb": s.max_pdf_mb, "max_zip_mb": s.max_zip_mb,
+            "max_pdfs_per_zip": s.max_pdfs_per_zip}
+
+
 def create_batch(filename: str, kind: str, *, now: datetime) -> dict:
     settings = get_settings()
+    if upload_limits() is None:
+        raise UploadsDisabled("uploads aren't available on this server")
     day = now.strftime("%Y-%m-%d")
     ttl_epoch = int((now + timedelta(days=2)).timestamp())
     # Cap counts upload REQUESTS, not stored objects — the slot is consumed here
@@ -43,7 +62,7 @@ def create_batch(filename: str, kind: str, *, now: datetime) -> dict:
         raise UploadCapReached("daily upload limit reached — try again tomorrow")
 
     batch_id = uuid4().hex
-    status_store.put_batch(batch_id, created_at=now.isoformat())
+    status_store.put_batch(batch_id, created_at=now.isoformat(), filename=filename)
 
     ext = "pdf" if kind == "pdf" else "zip"
     key = f"uploads/{batch_id}.{ext}"
@@ -73,5 +92,6 @@ def get_batch(batch_id: str) -> dict:
         "total": int(batch.get("total", 0)),
         "done": int(batch.get("done", 0)),
         "failed": int(batch.get("failed", 0)),
+        "error": batch.get("error"),
         "papers": papers,
     }

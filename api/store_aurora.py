@@ -11,6 +11,7 @@ import time
 from typing import TYPE_CHECKING
 
 from .schemas import Modality
+from .status_store import UPLOAD_PAPER_PREFIX
 from .store import Record, ScoredRecord
 
 if TYPE_CHECKING:
@@ -20,6 +21,10 @@ if TYPE_CHECKING:
 # Overridable in tests so retry backoff doesn't actually sleep.
 _SLEEP = time.sleep
 _MAX_RESUME_RETRIES = 5
+
+# Also the predicate of the partial vector indexes in scripts/db_migrate.py.
+# Postgres only uses those when a query repeats it, so keep the two the same.
+PUBLIC_PAPERS_SQL = f"paper_id NOT LIKE '{UPLOAD_PAPER_PREFIX}%'"
 
 
 class StoreUnavailable(Exception):
@@ -91,6 +96,9 @@ class AuroraVectorStore:
         return json.loads(raw) if raw else []
 
     def _filter_clause(self, paper_ids, params) -> str:
+        if paper_ids is None:
+            # Someone's upload must never surface in a question about the corpus.
+            return f" AND {PUBLIC_PAPERS_SQL}"
         names = []
         for i, pid in enumerate(paper_ids):
             n = f"pid{i}"
@@ -111,8 +119,7 @@ class AuroraVectorStore:
             return []
         params = self._query_params(query, k)
         where = "embedding IS NOT NULL"
-        if paper_ids:
-            where += self._filter_clause(paper_ids, params)
+        where += self._filter_clause(paper_ids, params)
         sql = (f"SELECT chunk_id, paper_id, section, content, "
                f"(SELECT title FROM papers p WHERE p.paper_id = text_chunks.paper_id) AS title, "
                f"1 - (embedding <=> :qvec::vector) AS score "
@@ -206,8 +213,7 @@ class AuroraVectorStore:
             return []
         params = self._query_params(query, k)
         where = "caption_embedding IS NOT NULL"
-        if paper_ids:
-            where += self._filter_clause(paper_ids, params)
+        where += self._filter_clause(paper_ids, params)
         sql = (f"SELECT figure_id, paper_id, section, figure_label, caption, image_uri, "
                f"(SELECT title FROM papers p WHERE p.paper_id = figures.paper_id) AS title, "
                f"1 - (caption_embedding <=> :qvec::vector) AS score "

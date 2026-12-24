@@ -16,6 +16,15 @@ from .config import get_settings
 
 _resource = None
 
+# Uploaded papers share the store with the public corpus. This prefix tells them
+# apart, and the random batch id inside the paper id is what keeps an upload
+# reachable only by whoever holds it.
+UPLOAD_PAPER_PREFIX = "batch-"
+
+
+def upload_paper_id(batch_id: str, index: int) -> str:
+    return f"{UPLOAD_PAPER_PREFIX}{batch_id}-{index}"
+
 
 def _dynamo():
     global _resource
@@ -28,11 +37,17 @@ def _table(name: str):
     return _dynamo().Table(name)
 
 
-def put_batch(batch_id: str, *, created_at: str, total: int = 0, state: str = "pending") -> None:
+def put_batch(batch_id: str, *, created_at: str, total: int = 0, state: str = "pending",
+              filename: str = "") -> None:
     _table(get_settings().batches_table).put_item(Item={
         "batch_id": batch_id, "total": total, "done": 0, "failed": 0,
-        "state": state, "created_at": created_at,
+        "state": state, "created_at": created_at, "filename": filename,
     })
+
+
+def batch_filename(batch_id: str) -> str | None:
+    item = _table(get_settings().batches_table).get_item(Key={"batch_id": batch_id}).get("Item")
+    return (item or {}).get("filename") or None
 
 
 def put_paper(batch_id: str, paper_id: str, filename: str, state: str = "pending") -> None:

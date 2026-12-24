@@ -165,6 +165,8 @@ Resources:
           CENTRALDOGMA_EMBEDDER: bedrock
           CENTRALDOGMA_EMBEDDING_DIM: "1024"
           CENTRALDOGMA_UPLOADS_BUCKET: !Ref UploadsBucket
+          CENTRALDOGMA_BATCHES_TABLE: !Ref BatchesTable
+          CENTRALDOGMA_PAPERS_TABLE: !Ref PapersTable
           CENTRALDOGMA_FIGURES_BUCKET: !Ref FiguresBucket
           CENTRALDOGMA_FIGURES_BASE_URL: !Sub "https://${SiteDistribution.DomainName}"
           CENTRALDOGMA_AURORA_CLUSTER_ARN: !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:cluster:${AuroraCluster}'

@@ -1,4 +1,7 @@
 import json
+
+import pytest
+
 import api.generation as gen
 from api.schemas import Citation, Modality
 
@@ -40,8 +43,9 @@ def test_each_source_is_labelled_with_its_number_and_paper(monkeypatch):
     # No title: fall back to the paper id. Numbers follow the citation list.
     assert "[S2] P | Figure 1 caption: a dose-response curve" in prompt
 
-def test_no_answer_becomes_refusal(monkeypatch):
-    monkeypatch.setattr(gen, "_boto3_client", lambda region: _FakeClaude("NO_ANSWER"))
+@pytest.mark.parametrize("reply", ["NO_ANSWER", "NO_ANSWER\n\nNot covered.", "Not covered.\n\nNO_ANSWER", "**NO_ANSWER**"])
+def test_no_answer_becomes_refusal(monkeypatch, reply):
+    monkeypatch.setattr(gen, "_boto3_client", lambda region: _FakeClaude(reply))
     g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")
     assert g.generate("unrelated", [_text_citation()]) == ""
 

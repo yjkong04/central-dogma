@@ -21,10 +21,12 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 import urllib.request
 from typing import Protocol
 
 from .citing import without_markers
+from .planning import SEARCH_AGAIN, SPLIT_PROMPT, read_parts
 from .schemas import Citation, Modality
 
 _USER_AGENT = "central-dogma/0.1"
@@ -43,16 +45,31 @@ _SYSTEM = (
     "is your inference and cite the sources behind it.\n"
     "- If the sources answer only part of the question, answer that part and say what "
     "they do not cover.\n"
-    "Do not use outside knowledge. If the sources do not support an answer at all, reply "
-    "with exactly: NO_ANSWER."
+    "- Write short plain paragraphs. Do not use headings, bold or other Markdown.\n"
+    "- If the question compares things that can't be compared from these sources, still "
+    "answer: say why, and what each paper found.\n"
+    "Do not use outside knowledge. If the sources do not cover anything the question asks "
+    "about, reply with exactly: NO_ANSWER."
 )
 
 
 class Generator(Protocol):
+    """Writes the answer. One that can also plan searches has a `split` method, and its
+    `generate` takes `may_search` (see api/planning.py and BedrockGenerator)."""
+
     def generate(self, question: str, citations: list[Citation]) -> str: ...
 
 
 _MAX_ANSWER_TOKENS = 1024
+_MAX_SPLIT_TOKENS = 200
+
+
+_NO_ANSWER_LINE = re.compile(r"^\W*NO_ANSWER\b", re.IGNORECASE | re.MULTILINE)
+
+
+def _or_refusal(answer: str) -> str:
+    """Empty when the model refused. It may explain itself before or after saying so."""
+    return "" if _NO_ANSWER_LINE.search(answer) else answer
 
 
 # Each citation with the number it is cited by.
@@ -193,7 +210,7 @@ class QwenVisionGenerator:
             trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
         )[0].strip()
         # The model emits NO_ANSWER when the sources don't support one -> refuse.
-        return "" if answer.strip().upper().startswith("NO_ANSWER") else answer
+        return _or_refusal(answer)
 
 
 class BedrockGenerator:
@@ -229,17 +246,27 @@ class BedrockGenerator:
         blocks.append({"type": "text", "text": f"Question: {question}"})
         return blocks
 
-    def generate(self, question: str, citations: list[Citation]) -> str:
+    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
         body = {
             "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": self._max_tokens,
-            "system": _SYSTEM,
-            "messages": [{"role": "user", "content": self._content(question, citations)}],
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": content}],
         }
         resp = self._client.invoke_model(modelId=self._model_id, body=json.dumps(body))
         payload = json.loads(resp["body"].read())
-        answer = "".join(b.get("text", "") for b in payload.get("content", [])).strip()
-        return "" if answer.upper().startswith("NO_ANSWER") else answer
+        return "".join(b.get("text", "") for b in payload.get("content", [])).strip()
+
+    def split(self, question: str) -> list[str]:
+        """The parts of a question that asks about several things, else []."""
+        content = [{"type": "text", "text": f"Question: {question}"}]
+        return read_parts(self._reply(SPLIT_PROMPT, content, _MAX_SPLIT_TOKENS))
+
+    def generate(self, question: str, citations: list[Citation], may_search: bool = False) -> str:
+        """Answer. With `may_search`, the answer may ask for another search (read_searches)."""
+        system = _SYSTEM + SEARCH_AGAIN if may_search else _SYSTEM
+        answer = self._reply(system, self._content(question, citations), self._max_tokens)
+        return _or_refusal(answer)
 
 
 def build_generator(kind: str, model_name: str) -> Generator:

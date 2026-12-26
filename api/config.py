@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     retrieval_candidate_multiplier: int = 3
     context_char_budget: int = 30000
     per_section_cap: int = 8
+    # Let a generator that can plan searches (bedrock) split a question into parts and
+    # ask for one more search. Adds a short model call to each question, and a second
+    # full one when it searches again.
+    search_by_parts: bool = True
     # Leave out sources scoring below this share of the best match, so unrelated
     # papers don't pad the context (0.0 = keep everything).
     min_relevance_ratio: float = 0.5

@@ -33,10 +33,14 @@ class _Recorder:
         self.context: list[Citation] = []
         self.raw_answer = ""
 
-    def generate(self, question: str, citations: list[Citation]) -> str:
+    def generate(self, question: str, citations: list[Citation], **options) -> str:
         self.context = citations
-        self.raw_answer = self._generator.generate(question, citations)
+        self.raw_answer = self._generator.generate(question, citations, **options)
         return self.raw_answer
+
+    def __getattr__(self, name: str):
+        # Anything else, such as `split`, is the generator's own.
+        return getattr(self._generator, name)
 
 
 @dataclass

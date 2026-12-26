@@ -3,7 +3,7 @@
 # real embedder (ingestion with --write, or the API on the pgvector backend
 # with embedder=sentence-transformer).
 -r requirements.txt
-sentence-transformers==3.3.1
+sentence-transformers==5.6.0
 
 # Vision generation: local Qwen2.5-VL (generator=qwen-vision). transformers>=4.49
 # is required for the Qwen2.5-VL classes. Also heavy; same install boundary.

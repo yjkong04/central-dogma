@@ -1,6 +1,6 @@
 # Once a month: small updates arrive together for each area, and major updates come one at a time.
 # Packages that only work at matching versions always move together.
-# Security updates are a separate repository setting, and don't wait for this schedule.
+# Security updates don't wait for this schedule. They arrive together for each area.
 version: 2
 updates:
   - package-ecosystem: "pip"
@@ -10,14 +10,24 @@ updates:
     # Leave a range like transformers>=4.49.0 alone when it already allows the new version.
     versioning-strategy: "increase-if-necessary"
     groups:
+      python-security:
+        applies-to: "security-updates"
+        patterns: ["*"]
       python-small-updates:
         update-types: ["minor", "patch"]
+    ignore:
+      # numpy 2.5 needs Python 3.12, and the API runs on 3.11.
+      - dependency-name: "numpy"
+        versions: [">=2.5"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "monthly"
     groups:
+      frontend-security:
+        applies-to: "security-updates"
+        patterns: ["*"]
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       next:
@@ -37,5 +47,8 @@ updates:
     schedule:
       interval: "monthly"
     groups:
+      actions-security:
+        applies-to: "security-updates"
+        patterns: ["*"]
       actions-small-updates:
         update-types: ["minor", "patch"]

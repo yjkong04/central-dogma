@@ -95,6 +95,15 @@ curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "What does the figure show about dose and response?"}' | python3 -m json.tool
 ```
 
+### One context across papers
+
+A question searches every paper at once. The most relevant passages (up to 24) and
+figures (up to 2) go to the model as one shared context, whichever papers they come
+from, each labelled with a source number and its paper's title. The model is told not
+to assume the papers are comparable, and to say when a conclusion that connects them
+is its own inference. In the response, `[n]` in `answer` is the nth entry of
+`citations`, which lists only the sources the answer cites (none, if it cites none).
+
 ### Web viewer (Next.js)
 
 A local viewer renders the cited answer with an evidence panel of source cards;
@@ -209,7 +218,17 @@ CENTRALDOGMA_EMBEDDER=hashing python -m evaluation
 
 # Real corpus + a corpus-specific eval set:
 python -m evaluation --backend pgvector --dataset evaluation/datasets/pmc_eval.jsonl
+
+# 24 questions over the mixed demo papers (build the corpus file first with
+# scripts/build_demo_corpus.py):
+python -m evaluation --backend file --dataset evaluation/datasets/mixed_papers_eval.jsonl
 ```
+
+The mixed set covers four kinds of question: ones a single paper answers, ones that
+need several papers, ones that invite a false comparison, and ones the papers don't
+cover. The report also shows how much of the needed evidence reached the generator,
+and the best-match scores by kind of question. Use those scores to choose
+`CENTRALDOGMA_MIN_RELEVANCE_SCORE` for your embedding model.
 
 ### VLM comparison
 
@@ -221,16 +240,15 @@ anywhere:
 
 | generator | citation P | citation R | groundedness | refusal recall | answer acc |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| extractive (baseline) | ✓ runs | ✓ runs | n/a¹ | ✓ runs | ✓ runs |
+| extractive (baseline) | ✓ runs | ✓ runs | ✓ runs¹ | ✓ runs | ✓ runs |
 | Qwen2.5-VL-3B-Instruct | — | — | — | — | — |
 | Qwen2.5-VL-7B-Instruct | — | — | — | — | — |
 | InternVL2.5-8B | — | — | — | — | — |
 | Molmo-7B-D | — | — | — | — | — |
 | SmolVLM-Instruct (baseline VLM) | — | — | — | — | — |
 
-¹ The extractive baseline emits no inline citation markers, so groundedness is
-undefined for it; it is judged by citation precision/recall instead. Adding a
-candidate VLM is a one-line `GeneratorSpec` once its `Generator` subclass is
+¹ The extractive baseline quotes its sources and cites them itself, so its
+groundedness is always 100%. Adding a candidate VLM is a one-line `GeneratorSpec` once its `Generator` subclass is
 registered in `api/generation.py`.
 
 The demo can also run on a growable Aurora+pgvector store (Data API, scale-to-zero)

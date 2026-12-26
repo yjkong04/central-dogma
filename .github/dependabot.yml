@@ -1,16 +1,41 @@
+# Once a month: small updates arrive together for each area, and major updates come one at a time.
+# Packages that only work at matching versions always move together.
+# Security updates are a separate repository setting, and don't wait for this schedule.
 version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    # Leave a range like transformers>=4.49.0 alone when it already allows the new version.
+    versioning-strategy: "increase-if-necessary"
+    groups:
+      python-small-updates:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      next:
+        patterns: ["next", "eslint-config-next"]
+      frontend-small-updates:
+        update-types: ["minor", "patch"]
+    ignore:
+      # The lint packages behind eslint-config-next don't support ESLint 10 or TypeScript 7 yet.
+      # Remove these two once they do.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        versions: [">=7"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      actions-small-updates:
+        update-types: ["minor", "patch"]

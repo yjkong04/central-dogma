@@ -32,29 +32,29 @@ def test_citation_recall_none_without_gold():
     assert m.citation_recall(["a"], []) is None
 
 
-def test_inline_markers_extracts_bracketed_labels():
-    assert m.inline_markers("per [Methods] and [Figure 3]") == ["Methods", "Figure 3"]
-    assert m.inline_markers("no markers") == []
-
-
 def _cits():
     return [
-        Citation(modality=Modality.TEXT, paper_id="p", source_id="c1", section="Methods", snippet="x", score=1.0),
-        Citation(modality=Modality.FIGURE, paper_id="p", source_id="f3", figure_label="Figure 3", snippet="y", score=0.9),
+        Citation(modality=Modality.TEXT, paper_id="p", source_id="p:c1", section="Methods", snippet="x", score=1.0),
+        Citation(modality=Modality.FIGURE, paper_id="q", source_id="q:fig3", figure_label="Figure 3", snippet="y", score=0.9),
     ]
 
 
-def test_groundedness_rewards_supported_markers():
-    assert m.groundedness("dosed [Methods]; see [Figure 3]", _cits()) == 1.0
+def test_groundedness_rewards_markers_that_name_a_source():
+    assert m.groundedness("dosed [S1]; see [S2]", _cits()) == 1.0
 
 
-def test_groundedness_penalizes_unsupported_markers():
-    assert m.groundedness("see [Table 9]", _cits()) == 0.0
-    assert m.groundedness("[Methods] then [Table 9]", _cits()) == 0.5
+def test_groundedness_penalizes_markers_that_name_none():
+    assert m.groundedness("see [S9]", _cits()) == 0.0
+    assert m.groundedness("[S1] then [S9]", _cits()) == 0.5
 
 
 def test_groundedness_none_without_markers():
-    assert m.groundedness("no citations here", _cits()) is None
+    assert m.groundedness("no citations here, only a paper's own [12]", _cits()) is None
+
+
+def test_paper_coverage_counts_papers_not_passages():
+    assert m.paper_coverage(_cits(), ["p:c7", "p:c8", "r:c1"]) == 0.5
+    assert m.paper_coverage(_cits(), []) is None
 
 
 def test_refusal_tally_confusion_and_rates():

@@ -22,7 +22,7 @@ class FakeStore:
 
 class _Answering:
     def generate(self, question, citations):
-        return "grounded answer"
+        return "grounded answer [S1][S2]"
 
 
 def _text_hit(sid, section, score):

@@ -31,6 +31,8 @@ class EvalCase:
     # False = the corpus cannot support an answer; the system should refuse.
     answerable: bool = True
     notes: str = ""
+    # What the case tests, e.g. "several papers". Free text; reports group by it.
+    kind: str = ""
 
     def __post_init__(self) -> None:
         # An answerable case needs at least one gold source to score retrieval
@@ -47,6 +49,7 @@ def _case_from_dict(d: dict) -> EvalCase:
         gold_source_ids=tuple(d.get("gold_source_ids", ())),
         answerable=d.get("answerable", bool(d.get("gold_source_ids"))),
         notes=d.get("notes", ""),
+        kind=d.get("kind", ""),
     )
 
 

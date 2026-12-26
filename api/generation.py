@@ -10,9 +10,9 @@ Two implementations behind one interface:
   citation's `image_uri`). Heavy deps (torch/transformers), imported lazily and
   kept in requirements-ml.txt.
 
-Both take the retrieved citations and return answer text; the citation list
-(the grounding) is owned by the pipeline and unchanged by the generator. When a
-generator can't ground an answer it returns the empty string, and the pipeline
+Both take the retrieved citations and return answer text that cites them as [S1],
+[S2], ... in the order given; the pipeline resolves those markers (api/citing.py).
+When a generator can't ground an answer it returns the empty string, and the pipeline
 turns that into a refusal.
 """
 
@@ -24,16 +24,27 @@ import json
 import urllib.request
 from typing import Protocol
 
+from .citing import without_markers
 from .schemas import Citation, Modality
 
 _USER_AGENT = "central-dogma/0.1"
 
 _SYSTEM = (
     "You are a scientific literature assistant. Answer the question using ONLY the "
-    "provided sources: text passages and figure images with their captions. After "
-    "each claim, cite its source inline in brackets — a figure by label ([Figure 3]) "
-    "or a passage by its section ([Methods]). Do not use outside knowledge. If the "
-    "sources do not support an answer, reply with exactly: NO_ANSWER."
+    "provided sources: text passages and figure images with their captions. The sources "
+    "come from different papers, and each is labelled with a number, its paper's title "
+    "and its place in that paper.\n"
+    "- After each claim, cite the sources that support it by number, like [S1] or "
+    "[S2][S5]. Use only these labels; ignore reference numbers inside the passages.\n"
+    "- Use whichever sources help and ignore the rest. One paper may be enough.\n"
+    "- Do not assume the papers are comparable. If they studied different patients, "
+    "methods or measures, say so instead of merging or ranking their results.\n"
+    "- If you connect papers to reach a conclusion that none of them states, say that it "
+    "is your inference and cite the sources behind it.\n"
+    "- If the sources answer only part of the question, answer that part and say what "
+    "they do not cover.\n"
+    "Do not use outside knowledge. If the sources do not support an answer at all, reply "
+    "with exactly: NO_ANSWER."
 )
 
 
@@ -41,10 +52,28 @@ class Generator(Protocol):
     def generate(self, question: str, citations: list[Citation]) -> str: ...
 
 
-def _split(citations: list[Citation]) -> tuple[list[Citation], list[Citation]]:
-    text = [c for c in citations if c.modality == Modality.TEXT]
-    figures = [c for c in citations if c.modality == Modality.FIGURE]
+_MAX_ANSWER_TOKENS = 1024
+
+
+# Each citation with the number it is cited by.
+Numbered = tuple[int, Citation]
+
+
+def _split(citations: list[Citation]) -> tuple[list[Numbered], list[Numbered]]:
+    numbered = list(enumerate(citations, start=1))
+    text = [(n, c) for n, c in numbered if c.modality == Modality.TEXT]
+    figures = [(n, c) for n, c in numbered if c.modality == Modality.FIGURE]
     return text, figures
+
+
+def _source_text(n: int, c: Citation) -> str:
+    """One source as the model reads it: number, paper, place, then the text."""
+    paper = c.paper_title or c.paper_id
+    if c.modality == Modality.FIGURE:
+        source = f"{paper} | {c.figure_label or 'Figure'} caption: {c.snippet}"
+    else:
+        source = f"{paper} | {c.section or 'Passage'}: {c.snippet}"
+    return f"[S{n}] {without_markers(source)}"
 
 
 class ExtractiveGenerator:
@@ -54,10 +83,12 @@ class ExtractiveGenerator:
         text, figures = _split(citations)
         parts: list[str] = []
         if text:
-            parts.append(text[0].snippet)
+            n, passage = text[0]
+            parts.append(f"{without_markers(passage.snippet)} [S{n}]")
         if figures:
-            f = figures[0]
-            parts.append(f"{f.figure_label or 'The figure'} supports this: {f.snippet}")
+            n, f = figures[0]
+            quote = f"{f.figure_label or 'The figure'} supports this: {f.snippet}"
+            parts.append(f"{without_markers(quote)} [S{n}]")
         return " ".join(parts)
 
 
@@ -125,23 +156,21 @@ class QwenVisionGenerator:
         text, figures = _split(citations)
         content: list[dict] = []
         if text:
-            passages = "\n\n".join(
-                f"[Passage — {c.section or 'source'}]: {c.snippet}" for c in text
-            )
+            passages = "\n\n".join(_source_text(n, c) for n, c in text)
             content.append({"type": "text", "text": "Text sources:\n" + passages})
 
         images = []
-        for c in figures:
+        for n, c in figures:
             if c.image_uri:
                 try:
                     img = _fetch_image(c.image_uri)
                 except Exception:
                     continue  # unreachable image: fall back to its caption text only
                 images.append(img)
-                content.append({"type": "text", "text": f"{c.figure_label or 'Figure'} caption: {c.snippet}"})
+                content.append({"type": "text", "text": _source_text(n, c)})
                 content.append({"type": "image", "image": img})
             else:
-                content.append({"type": "text", "text": f"{c.figure_label or 'Figure'} caption: {c.snippet}"})
+                content.append({"type": "text", "text": _source_text(n, c)})
 
         content.append({"type": "text", "text": f"Question: {question}"})
         messages = [
@@ -158,7 +187,7 @@ class QwenVisionGenerator:
         inputs = self._processor(
             text=[prompt], images=images or None, padding=True, return_tensors="pt"
         ).to(self._model.device)
-        generated = self._model.generate(**inputs, max_new_tokens=512)
+        generated = self._model.generate(**inputs, max_new_tokens=_MAX_ANSWER_TOKENS)
         trimmed = generated[:, inputs.input_ids.shape[1] :]
         answer = self._processor.batch_decode(
             trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
@@ -169,10 +198,10 @@ class QwenVisionGenerator:
 
 class BedrockGenerator:
     """Amazon Bedrock Claude (vision). Auth via the Lambda IAM role (no key).
-    Reasons over retrieved passages + figure images, emits inline
-    [section]/[Figure N] citations, and returns '' on NO_ANSWER (refusal)."""
+    Reasons over retrieved passages + figure images, emits inline [S1]
+    citations, and returns '' on NO_ANSWER (refusal)."""
 
-    def __init__(self, model_id: str, region: str, max_tokens: int = 512) -> None:
+    def __init__(self, model_id: str, region: str, max_tokens: int = _MAX_ANSWER_TOKENS) -> None:
         self._model_id = model_id
         self._max_tokens = max_tokens
         self._client = _boto3_client(region)
@@ -181,10 +210,10 @@ class BedrockGenerator:
         text, figures = _split(citations)
         blocks: list[dict] = []
         if text:
-            passages = "\n\n".join(f"[Passage — {c.section or 'source'}]: {c.snippet}" for c in text)
+            passages = "\n\n".join(_source_text(n, c) for n, c in text)
             blocks.append({"type": "text", "text": "Text sources:\n" + passages})
-        for c in figures:
-            blocks.append({"type": "text", "text": f"{c.figure_label or 'Figure'} caption: {c.snippet}"})
+        for n, c in figures:
+            blocks.append({"type": "text", "text": _source_text(n, c)})
             if c.image_uri:
                 try:
                     img, media = _fetch_image_bytes(c.image_uri)

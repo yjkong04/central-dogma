@@ -128,6 +128,9 @@ class PgVectorStore:
         self._embedder = embedder
         self._conn = psycopg.connect(dsn, autocommit=True)
         register_vector(self._conn)
+        # An HNSW scan returns at most ef_search rows. The default of 40 is fewer
+        # than the candidates one question asks for.
+        self._conn.execute("SET hnsw.ef_search = 200")
 
     @property
     def name(self) -> str:
@@ -136,23 +139,40 @@ class PgVectorStore:
     def _embed_query(self, query: str):
         return self._embedder.embed([query])[0]
 
+    @staticmethod
+    def _scope(paper_ids: list[str] | None) -> tuple[str, str, list]:
+        """Filter, ordering suffix and parameters that limit a search to some papers.
+
+        An index scan filters only the rows it happens to visit, so it could miss
+        most of a chosen paper. The "+ 0" keeps the index out of a filtered search,
+        which then compares every passage of those papers.
+
+        A search that names no papers leaves out uploads, as the Aurora store does:
+        only someone who holds an upload's id may search it.
+        """
+        if paper_ids is None:
+            from .status_store import UPLOAD_PAPER_PREFIX  # lazy: it imports boto3
+
+            return "AND paper_id NOT LIKE %s", "", [f"{UPLOAD_PAPER_PREFIX}%"]
+        return "AND paper_id = ANY(%s)", " + 0", [paper_ids]
+
     def search_text(self, query: str, k: int,
                     paper_ids: list[str] | None = None) -> list[ScoredRecord]:
-        if k <= 0:
+        if k <= 0 or paper_ids == []:
             return []
-        # paper_ids filtering: Aurora backend is the production path (SP2)
         vec = self._embed_query(query)
+        only, exact, params = self._scope(paper_ids)
         rows = self._conn.execute(
-            """
+            f"""
             SELECT chunk_id, paper_id, section, content,
                    (SELECT title FROM papers p WHERE p.paper_id = text_chunks.paper_id) AS title,
                    1 - (embedding <=> %s) AS score
             FROM text_chunks
-            WHERE embedding IS NOT NULL
-            ORDER BY embedding <=> %s
+            WHERE embedding IS NOT NULL {only}
+            ORDER BY (embedding <=> %s){exact}
             LIMIT %s
             """,
-            (vec, vec, k),
+            (vec, *params, vec, k),
         ).fetchall()
         return [
             ScoredRecord(
@@ -171,21 +191,21 @@ class PgVectorStore:
 
     def search_figures(self, query: str, k: int,
                        paper_ids: list[str] | None = None) -> list[ScoredRecord]:
-        if k <= 0:
+        if k <= 0 or paper_ids == []:
             return []
-        # paper_ids filtering: Aurora backend is the production path (SP2)
         vec = self._embed_query(query)
+        only, exact, params = self._scope(paper_ids)
         rows = self._conn.execute(
-            """
+            f"""
             SELECT figure_id, paper_id, section, figure_label, caption, image_uri,
                    (SELECT title FROM papers p WHERE p.paper_id = figures.paper_id) AS title,
                    1 - (caption_embedding <=> %s) AS score
             FROM figures
-            WHERE caption_embedding IS NOT NULL
-            ORDER BY caption_embedding <=> %s
+            WHERE caption_embedding IS NOT NULL {only}
+            ORDER BY (caption_embedding <=> %s){exact}
             LIMIT %s
             """,
-            (vec, vec, k),
+            (vec, *params, vec, k),
         ).fetchall()
         return [
             ScoredRecord(

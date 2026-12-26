@@ -1,4 +1,5 @@
-# Once a month: one pull request for the small updates in each area, and one for each major update.
+# Once a month: small updates arrive together for each area, and major updates come one at a time.
+# Packages that only work at matching versions always move together.
 # Security updates are a separate repository setting, and don't wait for this schedule.
 version: 2
 updates:
@@ -17,9 +18,10 @@ updates:
     schedule:
       interval: "monthly"
     groups:
-      # These only work at matching versions.
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      next:
+        patterns: ["next", "eslint-config-next"]
       frontend-small-updates:
         update-types: ["minor", "patch"]
     ignore:
@@ -28,12 +30,12 @@ updates:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
       - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
+        versions: [">=7"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
     groups:
-      actions:
-        patterns: ["*"]
+      actions-small-updates:
+        update-types: ["minor", "patch"]

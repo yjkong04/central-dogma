@@ -7,7 +7,7 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
-# Cancel superseded runs of a PR. Runs on main finish, so a tested commit always gets published.
+# Cancel superseded runs of a PR. A run on main that has started is left to finish, including its publish.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

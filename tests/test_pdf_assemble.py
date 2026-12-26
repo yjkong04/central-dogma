@@ -221,3 +221,12 @@ def test_a_line_only_the_smaller_box_covers_is_kept():
 
 def test_a_decimal_point_keeps_its_space():
     assert join_blocks([_at("p", 0, 0, 5, 10), _at("<", 8, 0, 13, 10), _at(".05", 16, 0, 30, 10)]) == "p < .05"
+
+
+def test_a_blank_page_does_not_stop_the_paper():
+    pages = [_page(), Page(index=1, image=Image.new("RGB", (100, 100), "white")),
+             Page(index=2, image=Image.new("RGB", (100, 100), "white"))]
+    regions = {0: [Region("text", (0, 0, 100, 20), 0)], 1: [], 2: [Region("margin", (0, 90, 100, 100), 2)]}
+    text = {0: [_tb("Body.", 0, 20)], 1: [], 2: [_tb("3", 90, 100, page=2)]}
+    paper = assemble("pdf-abc", None, pages, text, regions, CaptionTextUnderstander())
+    assert [s.text for s in paper.sections] == ["Body."]

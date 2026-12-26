@@ -122,6 +122,8 @@ def _reading_order(regions: list[Region], slack: float) -> list[Region]:
     bands, and each band is read on its own. `slack` forgives boxes that
     slightly overlap.
     """
+    if len(regions) < 2:  # none on a blank page
+        return list(regions)
     columns = _split(regions, 0, slack)
     if len(columns) > 1:
         return [r for c in columns for r in _reading_order(c, slack)]
@@ -265,7 +267,9 @@ def assemble(paper_id: str, title: str | None, pages: list[Page],
 
     for page in sorted(pages, key=lambda p: p.index):
         blocks = text_by_page.get(page.index, [])
-        regions = _drop_repeats(regions_by_page.get(page.index, []))
+        # A box thinner than a pixel can't be cropped.
+        regions = _drop_repeats([r for r in regions_by_page.get(page.index, [])
+                                 if min(r.bbox[2] - r.bbox[0], r.bbox[3] - r.bbox[1]) >= 1])
         assigned = _assign_blocks(regions, blocks)
         text = {id(r): join_blocks(assigned[id(r)]) for r in regions}
         regions = _mark_captions(

@@ -42,7 +42,7 @@ def run_sweep(
     specs: list[GeneratorSpec],
     cases: list[EvalCase],
     *,
-    k_text: int = 4,
+    k_text: int = 24,
     k_figures: int = 2,
 ) -> list[EvalReport]:
     """Evaluate each spec. A spec whose generator can't be built (missing deps

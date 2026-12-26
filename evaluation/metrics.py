@@ -11,10 +11,10 @@ counting it as zero, so an undefined case never silently drags a mean down.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
+from api.citing import SOURCE_MARKER, cited_numbers
 from api.schemas import Citation
 
 # --- retrieval -------------------------------------------------------------
@@ -68,44 +68,30 @@ def citation_recall(cited_ids: Collection[str], gold_ids: Collection[str]) -> fl
     return len(gold & set(cited_ids)) / len(gold)
 
 
-_MARKER = re.compile(r"\[([^\[\]]+)\]")
+def groundedness(raw_answer: str, sources: Sequence[Citation]) -> float | None:
+    """Fraction of the generator's citations that name a source it was given.
 
-
-def inline_markers(answer: str) -> list[str]:
-    """Bracketed inline citations in an answer, e.g. '[Figure 3]' -> 'Figure 3'."""
-    return [m.strip() for m in _MARKER.findall(answer)]
-
-
-def _marker_labels(citations: Iterable[Citation]) -> set[str]:
-    labels: set[str] = set()
-    for c in citations:
-        if c.figure_label:
-            labels.add(c.figure_label.lower())
-        if c.section:
-            labels.add(c.section.lower())
-    return labels
-
-
-def _marker_supported(marker: str, labels: set[str]) -> bool:
-    m = marker.lower().strip()
-    return any(m == lab or lab in m or m in lab for lab in labels)
-
-
-def groundedness(answer: str, citations: Sequence[Citation]) -> float | None:
-    """Fraction of the answer's inline citation markers that name a real source.
-
-    Measures whether the model cites *what it was given*: every '[Methods]' /
-    '[Figure 3]' marker must match a section or figure label present in the
-    citations. None when the answer carries no markers (undefined), which is the
-    case for the marker-free extractive baseline — it is scored by citation
-    precision/recall instead.
+    Takes the answer as the generator wrote it ([S1], [S2], ...): by the time it
+    reaches a caller, markers that name no source have been removed. None when
+    the answer cites nothing (undefined).
     """
-    markers = inline_markers(answer)
-    if not markers:
+    numbers = [
+        n for m in SOURCE_MARKER.findall(raw_answer) for n in cited_numbers(m, len(sources))
+    ]
+    if not numbers:
         return None
-    labels = _marker_labels(citations)
-    supported = sum(1 for m in markers if _marker_supported(m, labels))
-    return supported / len(markers)
+    return sum(1 for n in numbers if 1 <= n <= len(sources)) / len(numbers)
+
+
+def paper_coverage(sources: Iterable[Citation], gold_ids: Collection[str]) -> float | None:
+    """Fraction of the gold sources' papers that `sources` draws on.
+
+    Source ids are "<paper id>:<chunk>". None when there are no gold ids.
+    """
+    gold = {sid.rsplit(":", 1)[0] for sid in gold_ids}
+    if not gold:
+        return None
+    return len(gold & {c.paper_id for c in sources}) / len(gold)
 
 
 # --- refusal ---------------------------------------------------------------

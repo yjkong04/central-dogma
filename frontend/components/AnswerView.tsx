@@ -15,43 +15,34 @@ export function AnswerView({
   onOpenSource: (sourceId: string) => void;
 }) {
   const tokens = tokenizeAnswer(answer, citations);
-  const hasMarkers = tokens.some((t) => t.kind === "marker");
+  const cited = citations.length > 0;
   return (
     <div>
       <p className={styles.summary} role="status">
-        Based on {describeEvidence(citations)}
+        {cited ? `Based on ${describeEvidence(citations)}` : "This answer cites no sources"}
       </p>
       <p className={styles.answer}>
         {tokens.map((t, i) =>
           t.kind === "text" ? (
             <span key={i}>{t.text}</span>
           ) : (
-            // A marker names a section or figure, which can match several
-            // sources. Each gets its own number, as in the reader.
-            <span key={i}>
-              {t.sourceIds.map((id) => {
-                const index = citations.findIndex((c) => c.source_id === id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.marker}
-                    aria-label={`Open source ${index + 1}, ${sourcePlace(citations[index])}`}
-                    aria-pressed={id === activeSourceId}
-                    onClick={() => onOpenSource(id)}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
-            </span>
+            <button
+              key={i}
+              type="button"
+              className={styles.marker}
+              aria-label={`Open source ${t.label}, ${sourcePlace(citations[Number(t.label) - 1])}`}
+              aria-pressed={t.sourceId === activeSourceId}
+              onClick={() => onOpenSource(t.sourceId)}
+            >
+              {t.label}
+            </button>
           )
         )}
       </p>
-      {!hasMarkers && (
+      {!cited && (
         <p className={styles.note}>
-          This answer doesn&apos;t mark which source supports each statement. Compare it with the sources
-          shown.
+          The answer doesn&apos;t say which passages it relies on, so you can&apos;t check it here.
+          Don&apos;t rely on it without finding the source yourself.
         </p>
       )}
     </div>

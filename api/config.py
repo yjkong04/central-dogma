@@ -32,13 +32,18 @@ class Settings(BaseSettings):
     generator: str = "extractive"
     vision_model: str = "Qwen/Qwen2.5-VL-3B-Instruct"
 
-    # Context assembly (Week 4). Retrieve candidate_multiplier x top_k candidates,
-    # then diversify/budget down so one question's context can span sections.
+    # Context assembly. All papers form one shared context: retrieve
+    # candidate_multiplier x top_k candidates, then keep the most relevant ones,
+    # whichever papers they come from. The budget fits about 24 full passages.
     retrieval_candidate_multiplier: int = 3
-    context_char_budget: int = 4000
-    per_section_cap: int = 2
-    # Refuse when the best retrieval score is below this (0.0 = disabled; scale
-    # depends on the embedder, so tune per embedding model).
+    context_char_budget: int = 30000
+    per_section_cap: int = 8
+    # Leave out sources scoring below this share of the best match, so unrelated
+    # papers don't pad the context (0.0 = keep everything).
+    min_relevance_ratio: float = 0.5
+    # Leave out sources scoring below this, and refuse when none is left (0.0 =
+    # disabled). The scale depends on the embedder: pick it from the best-match
+    # scores that `python -m evaluation` reports for that embedding model.
     min_relevance_score: float = 0.0
 
     # AWS live demo (Bedrock via IAM; no keys). See docs/superpowers/specs/2026-09-05-live-demo-aws-design.md

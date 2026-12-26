@@ -40,12 +40,29 @@ def test_refusal_is_perfect_on_demo_set():
     assert rep.refusal.answer_accuracy == 1.0
 
 
-def test_extractive_has_no_inline_groundedness():
-    # The extractive baseline emits no [markers]; groundedness is undefined and
-    # the model is judged on citation precision/recall instead.
+def test_extractive_cites_the_sources_it_was_given():
+    assert _report().groundedness == 1.0
+
+
+def test_context_metrics_cover_what_the_generator_read():
     rep = _report()
-    assert rep.groundedness is None
-    assert rep.citation_recall == 1.0
+    assert rep.context_recall == 1.0
+    assert rep.paper_coverage == 1.0
+
+
+def test_mixed_paper_set_loads():
+    from collections import Counter
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "evaluation" / "datasets" / "mixed_papers_eval.jsonl"
+    cases = load_cases(path)
+    assert Counter(c.kind for c in cases) == {
+        "one paper": 6, "several papers": 8, "not comparable": 4, "not covered": 6,
+    }
+    for c in cases:
+        papers = {sid.split(":")[0] for sid in c.gold_source_ids}
+        expected = {"one paper": len(papers) == 1, "not covered": not papers}
+        assert expected.get(c.kind, len(papers) >= 2), c.question
 
 
 def test_report_to_dict_is_json_shaped():

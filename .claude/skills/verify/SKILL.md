@@ -17,12 +17,15 @@ Judge the app by using it. Don't verify a change you wrote. Don't edit any track
      `python3 -m http.server 3200 --bind 127.0.0.1 -d out`. The API address is fixed when you build.
 4. **Use the viewer** at 1280×800 and 390×844. Take a screenshot of each step and look at it.
    - Ask "How does response change with dose?" in the "Your question" textbox. An answer and three sources appear.
-   - Open each source with its numbered button. Its text must support the answer.
-   - Ask a second question, then go back to the first from "Your questions".
-   - Stop the API and ask again. The page must say the search service couldn't be reached.
+   - Open each source with its numbered button. At least one must support the answer directly.
+   - Ask a second question, then go back to the first from "Your questions" (behind "Menu" on a phone).
    - Use whatever the change touches, twice. Check for console errors, cut-off text and sideways scrolling.
+   - Last, stop the API and ask again. The page must say the search service couldn't be reached. The browser's
+     own "connection refused" error is expected here.
+   - If the change has no screen, such as a workflow, read the diff and the commit's GitHub checks instead, and
+     list what only runs after a merge as "Not checked".
 5. **Compare with `main`.** For each problem, repeat the steps on `main` (`git worktree add --detach <temp folder>
-   origin/main`). If it's there too, and no milder, list it under "Already on main".
+   origin/main`), with its own `npm ci`, build and API. If it's there too, and no milder, list it under "Already on main".
 6. **Clean up.** Stop what you started and remove the worktree. Keep the screenshots.
 
 **The demo can't show these**, so list them as "Not checked" if the change touches them: refusing a question the

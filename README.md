@@ -104,6 +104,11 @@ to assume the papers are comparable, and to say when a conclusion that connects 
 is its own inference. In the response, `[n]` in `answer` is the nth entry of
 `citations`, which lists only the sources the answer cites (none, if it cites none).
 
+With the Claude generator (`bedrock`), a question that asks about several things is also
+searched part by part, so that one part can't crowd out the others. If its answer
+has to say that something isn't covered, Claude may ask for one more search and then answer
+again. That second answer roughly doubles the cost of the question. `CENTRALDOGMA_SEARCH_BY_PARTS=false` turns both off.
+
 ### Web viewer (Next.js)
 
 A local viewer renders the cited answer with an evidence panel of source cards;

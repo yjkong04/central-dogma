@@ -72,3 +72,23 @@ def test_result_is_score_sorted():
 def test_sections_covered_counts_distinct():
     cites = [_t("c1", "Methods", "x", 0.9), _t("c2", "Results", "y", 0.8), _t("c3", "Methods", "z", 0.7)]
     assert sections_covered(cites) == 2
+
+
+def test_searches_take_turns_so_one_part_cannot_crowd_out_another():
+    loud = [_t(f"a{i}", f"S{i}", "x", 0.9 - i * 0.01, paper="A") for i in range(6)]
+    quiet = [_t(f"b{i}", f"S{i}", "x", 0.5 - i * 0.01, paper="B") for i in range(6)]
+    out = assemble_context(loud, quiet, max_text=4)
+    assert [c.source_id for c in out] == ["a0", "a1", "b0", "b1"]
+    # The whole question, searched first, gets half; its parts share the rest.
+    third = [_t(f"c{i}", f"S{i}", "x", 0.4 - i * 0.01, paper="C") for i in range(6)]
+    assert [c.source_id for c in assemble_context(loud, quiet, third, max_text=4)] == ["a0", "a1", "b0", "c0"]
+    # A search with little to offer leaves its room to the others.
+    assert [c.source_id for c in assemble_context(loud, quiet[:1], max_text=4)] == ["a0", "a1", "a2", "b0"]
+    # The same passage found twice takes one place.
+    assert len(assemble_context(loud, loud)) == 6
+
+
+def test_weak_matches_are_judged_within_their_own_search():
+    strong, weaker = [_t("a", "A", "x", 0.9)], [_t("b", "A", "x", 0.4), _t("c", "A", "x", 0.1)]
+    out = assemble_context(strong, weaker, min_ratio=0.5)
+    assert [c.source_id for c in out] == ["a", "b"]

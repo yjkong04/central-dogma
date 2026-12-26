@@ -145,10 +145,27 @@ def test_a_sentence_about_a_figure_is_not_its_caption():
     assert "Figure 2 shows" in paper.sections[0].text
 
 
-def test_a_caption_in_another_column_is_not_used():
-    regions = [Region("figure", (0, 100, 480, 400), 0), Region("caption", (520, 100, 1000, 150), 0)]
+def test_a_figure_does_not_take_the_caption_of_one_in_the_next_column():
+    regions = [Region("figure", (0, 100, 480, 400), 0), Region("caption", (520, 100, 1000, 150), 0),
+               Region("figure", (520, 160, 1000, 400), 0)]
     paper = _assemble(regions, [_at("Figure 3. Elsewhere.", 520, 100, 1000, 150)])
-    assert paper.figures[0].label is None
+    assert [f.label for f in paper.figures] == [None, "Figure 3"]
+
+
+def test_a_caption_beside_its_figure_is_used():
+    regions = [Region("figure", (0, 100, 600, 400), 0), Region("text", (620, 100, 1000, 200), 0)]
+    paper = _assemble(regions, [_at("Figure 1. To the side.", 620, 100, 1000, 200)])
+    assert paper.figures[0].label == "Figure 1"
+    assert paper.sections == []
+
+
+def test_figure_legends_without_figures_stay_in_the_text():
+    regions = [Region("title", (0, 0, 1000, 40), 0), Region("text", (0, 60, 1000, 100), 0),
+               Region("caption", (0, 120, 1000, 160), 0)]
+    paper = _assemble(regions, [_at("Figure legends", 0, 0, 1000, 40),
+                                _at("Figure 1. Dose response.", 0, 60, 1000, 100),
+                                _at("Figure 2. Survival.", 0, 120, 1000, 160)])
+    assert paper.sections[0].text == "Figure 1. Dose response. Figure 2. Survival."
 
 
 def test_uncaptioned_logo_is_not_a_figure():
@@ -156,9 +173,17 @@ def test_uncaptioned_logo_is_not_a_figure():
 
 
 def test_broken_words_are_rejoined():
-    blocks = [_at("differ" + SOFT_HYPHEN, 0, 0, 1, 1), _at("ent signifi", 0, 0, 1, 1),
-              _at("cance", 0, 0, 1, 1), _at(", a wi-fi test", 0, 0, 1, 1)]
-    assert join_blocks(blocks) == "different significance, a wi-fi test"
+    # The space stored after a ligature is drawn about 2 px wide, a real one 5 or more.
+    blocks = [_at("differ" + SOFT_HYPHEN, 900, 0, 950, 20), _at("ent", 0, 30, 30, 50),
+              _at("signifi", 38, 30, 90, 50), _at("cance", 92, 30, 130, 50), _at(",", 130, 30, 132, 50)]
+    assert join_blocks(blocks) == "different significance,"
+
+
+def test_words_that_end_in_fl_stay_apart():
+    blocks = [_at("fl/fl", 0, 0, 40, 20), _at("mice,", 46, 0, 80, 20), _at("90", 86, 0, 100, 20),
+              _at("fl", 106, 0, 114, 20), _at("in", 120, 0, 130, 20), _at("wi-fi", 136, 0, 170, 20),
+              _at("test", 0, 30, 30, 50)]
+    assert join_blocks(blocks) == "fl/fl mice, 90 fl in wi-fi test"
 
 
 def test_title_is_the_largest_heading_on_the_first_page():

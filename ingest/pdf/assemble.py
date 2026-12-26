@@ -73,12 +73,25 @@ def _assign_blocks(regions: list[Region], blocks: list[TextBlock]) -> dict[int, 
     return out
 
 
+def _split_after_ligature(a: TextBlock, b: TextBlock) -> bool:
+    """Some PDFs store a space after the fi and fl ligatures: "signifi cance".
+
+    It is drawn much narrower than a real one, which tells it from "90 fl in".
+    """
+    gap = b.bbox[0] - a.bbox[2]
+    return (a.text.endswith(("fi", "fl")) and b.text[:1].islower()
+            and abs(gap) < 0.22 * (a.bbox[3] - a.bbox[1])
+            and b.bbox[1] < a.bbox[3] and a.bbox[1] < b.bbox[3])
+
+
 def join_blocks(blocks: list[TextBlock]) -> str:
     """Blocks as running text, with words broken across lines put back together."""
-    text = " ".join(b.text for b in blocks)
+    text = ""
+    for i, b in enumerate(blocks):
+        if i and not _split_after_ligature(blocks[i - 1], b):
+            text += " "
+        text += b.text
     text = text.replace(SOFT_HYPHEN + " ", "").replace(SOFT_HYPHEN, "-")
-    # Some PDFs store a gap after the fi and fl ligatures: "signifi cance".
-    text = re.sub(r"(?<!sci-)(?<!wi-)(f[il]) (?=[a-z])", r"\1", text)
     # A superscript before punctuation leaves a gap: "cm3 , and".
     return re.sub(r" +([,.;:)])", r"\1", text).strip()
 
@@ -216,6 +229,31 @@ def _nearest_caption(region: Region, regions: list[Region], claimed: set[int],
     return best
 
 
+def _match_captions(ordered: list[Region], page: Page) -> dict[int, Region]:
+    """Which caption belongs to which figure or table, keyed by id(figure)."""
+    figures = [r for r in ordered if r.kind in ("figure", "table")]
+    out: dict[int, Region] = {}
+    claimed: set[int] = set()
+    for fig in figures:
+        cap = _nearest_caption(fig, ordered, claimed, page.image.height * 0.15)
+        if cap is not None:
+            out[id(fig)] = cap
+            claimed.add(id(cap))
+    # Some captions sit beside their figure. Only what is left over is matched
+    # this way, so a figure can't take the caption of one in the next column.
+    min_area = _MIN_UNCAPTIONED_AREA * page.image.width * page.image.height
+    for fig in figures:
+        if id(fig) in out or _area(fig) < min_area:
+            continue
+        beside = [r for r in ordered if r.kind == "caption" and id(r) not in claimed
+                  and _vertical_gap(fig, r) == 0]
+        if beside:
+            cap = min(beside, key=lambda r: max(r.bbox[0] - fig.bbox[2], fig.bbox[0] - r.bbox[2]))
+            out[id(fig)] = cap
+            claimed.add(id(cap))
+    return out
+
+
 def _crop_png(image: Image.Image, bbox: Region) -> bytes:
     x0, y0, x1, y1 = (int(v) for v in bbox.bbox)
     x0, y0 = max(0, x0), max(0, y0)
@@ -254,15 +292,15 @@ def assemble(paper_id: str, title: str | None, pages: list[Page],
             regions.append(loose[0])
             text[id(loose[0])] = loose[1]
         page_area = page.image.width * page.image.height
-        claimed_captions: set[int] = set()
-        for region in _reading_order(regions, slack=page.image.width * 0.01):
+        ordered = _reading_order(regions, slack=page.image.width * 0.01)
+        captions = _match_captions(ordered, page)
+        claimed = {id(c) for c in captions.values()}
+        for region in ordered:
             if region.kind in ("figure", "table"):
-                threshold = page.image.height * 0.15
-                cap_region = _nearest_caption(region, regions, claimed_captions, threshold)
+                cap_region = captions.get(id(region))
                 raw_caption = ""
                 if cap_region is not None:
                     raw_caption = text[id(cap_region)]
-                    claimed_captions.add(id(cap_region))
                 elif _CAPTION_START_RE.match(text[id(region)]):
                     raw_caption = text[id(region)][:_MAX_INNER_CAPTION]
                 elif _area(region) < _MIN_UNCAPTIONED_AREA * page_area:
@@ -279,7 +317,9 @@ def assemble(paper_id: str, title: str | None, pages: list[Page],
                     continue
                 current = Section(title=heading, text="")
                 sections.append(current)
-            elif region.kind in ("text", "list"):
+            elif id(region) not in claimed:
+                # Text, a list, or a caption with no figure on its page, as on a
+                # preprint's "Figure legends" page.
                 body = text[id(region)]
                 if not body:
                     continue

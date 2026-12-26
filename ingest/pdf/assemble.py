@@ -20,7 +20,10 @@ _LABEL_RE = re.compile(r"(figure|fig|table)\s*\.?\s*(\d+)", re.IGNORECASE)
 # How a caption opens: "Fig 4. ...", "Table 1: ...". The punctuation keeps out
 # sentences such as "Figure 2 shows ...".
 _CAPTION_START_RE = re.compile(r"(figure|fig|table)\s*\.?\s*S?\d+\s*[.:|]", re.IGNORECASE)
-_BARE_LINK_RE = re.compile(r"(https?://)?(dx\.)?doi(\.org)?[:/]*10\.\d+/\S+", re.IGNORECASE)
+# How a caption may open once the detector has called it one.
+_LABEL_START_RE = re.compile(r"((extended data|supplementa(ry|l)|suppl?\.?|online)\s+)?"
+                             r"(figure|fig|table|scheme|chart|box)\s*\.?\s*S?\d+", re.IGNORECASE)
+_BARE_LINK_RE = re.compile(r"(https?://)?(dx\.)?doi(\.org)?[:/]*\s*10\.\d+/\S+", re.IGNORECASE)
 
 # A picture without a caption that covers less of the page than this is a logo
 # or an icon, not a figure.
@@ -36,7 +39,7 @@ def _area(r: Region) -> float:
 
 
 def _drop_repeats(regions: list[Region]) -> list[Region]:
-    """Drop regions that mostly sit inside a larger one of the same sort.
+    """Merge regions that mostly sit inside a larger one of the same sort.
 
     The detector often reports one paragraph or figure twice. A caption inside
     a table's box is a different sort, so it stays.
@@ -47,11 +50,14 @@ def _drop_repeats(regions: list[Region]) -> list[Region]:
     kept: list[Region] = []
     for r in sorted(regions, key=_area, reverse=True):
         x0, y0, x1, y1 = r.bbox
-        for k in kept:
+        for i, k in enumerate(kept):
             kx0, ky0, kx1, ky1 = k.bbox
             overlap = (max(0.0, min(x1, kx1) - max(x0, kx0))
                        * max(0.0, min(y1, ky1) - max(y0, ky0)))
             if sort_of(k) == sort_of(r) and overlap > 0.7 * _area(r):
+                if sort_of(r) != "figure":  # keep a line only the smaller box covers
+                    kept[i] = Region(k.kind, (min(x0, kx0), min(y0, ky0), max(x1, kx1),
+                                              max(y1, ky1)), k.page, k.score)
                 break
         else:
             kept.append(r)
@@ -93,7 +99,7 @@ def join_blocks(blocks: list[TextBlock]) -> str:
         text += b.text
     text = text.replace(SOFT_HYPHEN + " ", "").replace(SOFT_HYPHEN, "-")
     # A superscript before punctuation leaves a gap: "cm3 , and".
-    return re.sub(r" +([,.;:)])", r"\1", text).strip()
+    return re.sub(r" +([,;:)]|\.(?!\d))", r"\1", text).strip()
 
 
 def _split(regions: list[Region], axis: int, slack: float) -> list[list[Region]]:
@@ -164,21 +170,13 @@ def _vertical_gap(a: Region, b: Region) -> float:
 def _mark_captions(regions: list[Region], text: dict[int, str]) -> list[Region]:
     """Sort out what is really a caption, judging by how its text opens.
 
-    The detector often calls a caption plain text or a heading. Where a page has
-    captions that open with a label, one that doesn't is a legend or a credit.
-    Updates `text` with the replaced regions.
+    The detector often calls a caption plain text or a heading. Updates `text`
+    with the replaced regions.
     """
-    labelled = [bool(_CAPTION_START_RE.match(text[id(r)])) for r in regions]
-    has_labels = any(labelled)
     out = []
-    for r, is_label in zip(regions, labelled):
-        kind = r.kind
-        if is_label and kind in ("text", "title", "list"):
-            kind = "caption"
-        elif kind == "caption" and has_labels and not is_label:
-            kind = "text"
-        if kind != r.kind:
-            new = Region(kind, r.bbox, r.page, r.score)
+    for r in regions:
+        if r.kind in ("text", "title", "list") and _CAPTION_START_RE.match(text[id(r)]):
+            new = Region("caption", r.bbox, r.page, r.score)
             text[id(new)] = text[id(r)]
             r = new
         out.append(r)
@@ -205,38 +203,24 @@ def _loose_caption(regions: list[Region], assigned: dict[int, list[TextBlock]],
     return None
 
 
-def _nearest_caption(region: Region, regions: list[Region], claimed: set[int],
-                      threshold: float) -> Region | None:
-    """The unclaimed caption region with the smallest vertical gap to `region`.
-
-    Considers captions both above and below (table captions are often above),
-    in the same column, and excludes captions already claimed by an earlier
-    figure/table on the same page so one caption is never attached to two
-    figures.
-    """
-    best: Region | None = None
-    best_gap = None
-    for r in regions:
-        if r.kind != "caption" or id(r) in claimed:
-            continue
-        if min(region.bbox[2], r.bbox[2]) <= max(region.bbox[0], r.bbox[0]):
-            continue
-        gap = _vertical_gap(region, r)
-        if gap > threshold:
-            continue
-        if best_gap is None or gap < best_gap:
-            best, best_gap = r, gap
-    return best
-
-
-def _match_captions(ordered: list[Region], page: Page) -> dict[int, Region]:
+def _match_captions(ordered: list[Region], text: dict[int, str],
+                    page: Page) -> dict[int, Region]:
     """Which caption belongs to which figure or table, keyed by id(figure)."""
     figures = [r for r in ordered if r.kind in ("figure", "table")]
+    captions = [r for r in ordered if r.kind == "caption"]
     out: dict[int, Region] = {}
     claimed: set[int] = set()
+    # Captions sit above or below, in the same column. The closest pairs go
+    # first, and one that opens with a label beats a legend or a credit.
+    pairs = []
     for fig in figures:
-        cap = _nearest_caption(fig, ordered, claimed, page.image.height * 0.15)
-        if cap is not None:
+        for cap in captions:
+            gap = _vertical_gap(fig, cap)
+            if (gap <= page.image.height * 0.15
+                    and min(fig.bbox[2], cap.bbox[2]) > max(fig.bbox[0], cap.bbox[0])):
+                pairs.append((not _LABEL_START_RE.match(text[id(cap)]), gap, fig, cap))
+    for _, _, fig, cap in sorted(pairs, key=lambda p: p[:2]):
+        if id(fig) not in out and id(cap) not in claimed:
             out[id(fig)] = cap
             claimed.add(id(cap))
     # Some captions sit beside their figure. Only what is left over is matched
@@ -245,7 +229,7 @@ def _match_captions(ordered: list[Region], page: Page) -> dict[int, Region]:
     for fig in figures:
         if id(fig) in out or _area(fig) < min_area:
             continue
-        beside = [r for r in ordered if r.kind == "caption" and id(r) not in claimed
+        beside = [r for r in captions if id(r) not in claimed
                   and _vertical_gap(fig, r) == 0]
         if beside:
             cap = min(beside, key=lambda r: max(r.bbox[0] - fig.bbox[2], fig.bbox[0] - r.bbox[2]))
@@ -286,14 +270,14 @@ def assemble(paper_id: str, title: str | None, pages: list[Page],
         text = {id(r): join_blocks(assigned[id(r)]) for r in regions}
         regions = _mark_captions(
             [r for r in regions if r.kind != "margin"
-             and not _BARE_LINK_RE.fullmatch(text[id(r)].replace(" ", ""))], text)
+             and not _BARE_LINK_RE.fullmatch(text[id(r)])], text)
         loose = _loose_caption(regions, assigned, blocks, page.index)
         if loose is not None:
             regions.append(loose[0])
             text[id(loose[0])] = loose[1]
         page_area = page.image.width * page.image.height
         ordered = _reading_order(regions, slack=page.image.width * 0.01)
-        captions = _match_captions(ordered, page)
+        captions = _match_captions(ordered, text, page)
         claimed = {id(c) for c in captions.values()}
         for region in ordered:
             if region.kind in ("figure", "table"):

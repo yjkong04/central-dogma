@@ -1,3 +1,4 @@
+import pytest
 from PIL import Image
 
 from ingest.pdf.assemble import assemble, guess_title, join_blocks
@@ -193,3 +194,30 @@ def test_title_is_the_largest_heading_on_the_first_page():
             _at("Abstract", 0, 102, 300, 118)]
     assert guess_title(regions, text) == "Insects are declining"
     assert guess_title([], text) is None
+
+
+def test_a_reference_that_starts_with_a_doi_is_kept():
+    regions = [Region("text", (0, 0, 500, 100), 0)]
+    paper = _assemble(regions, [_at("doi:10.1371/journal.pbio.1", 0, 0, 300, 20),
+                                _at("18. Smith J, A study of flies.", 0, 30, 300, 50)])
+    assert "18. Smith J" in paper.sections[0].text
+
+
+@pytest.mark.parametrize("caption, label", [
+    ("Table 1 Characteristics", "Table 1"), ("Extended Data Fig. 2 | Controls", "Figure 2"),
+    ("Supplementary Figure 3. Blots", "Figure 3")])
+def test_captions_in_other_styles_stay_with_their_figure(caption, label):
+    regions = [Region("figure", (0, 0, 500, 300), 0), Region("caption", (0, 310, 500, 340), 0),
+               Region("table", (0, 500, 500, 700), 0), Region("caption", (0, 460, 500, 490), 0)]
+    paper = _assemble(regions, [_at("Fig. 1. Dose.", 0, 310, 500, 340), _at(caption, 0, 460, 500, 490)])
+    assert [f.label for f in paper.figures] == ["Figure 1", label]
+
+
+def test_a_line_only_the_smaller_box_covers_is_kept():
+    regions = [Region("text", (0, 0, 500, 100), 0), Region("text", (0, 50, 500, 118), 0)]
+    paper = _assemble(regions, [_at("Main.", 0, 40, 500, 60), _at("Last line.", 0, 103, 500, 117)])
+    assert paper.sections[0].text == "Main. Last line."
+
+
+def test_a_decimal_point_keeps_its_space():
+    assert join_blocks([_at("p", 0, 0, 5, 10), _at("<", 8, 0, 13, 10), _at(".05", 16, 0, 30, 10)]) == "p < .05"

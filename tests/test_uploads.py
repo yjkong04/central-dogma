@@ -82,3 +82,11 @@ def test_get_batch_missing_raises(monkeypatch):
     monkeypatch.setattr(up.status_store, "read_batch", lambda bid: None)
     with pytest.raises(up.BatchNotFound):
         up.get_batch("nope")
+
+
+@pytest.mark.parametrize("done, failed, state", [(1, 0, "running"), (2, 0, "done"), (1, 1, "done")])
+def test_upload_is_done_once_every_paper_is(monkeypatch, done, failed, state):
+    monkeypatch.setattr(up.status_store, "read_batch", lambda bid: {
+        "batch": {"batch_id": bid, "state": "running", "total": 2, "done": done, "failed": failed},
+        "papers": []})
+    assert up.get_batch("b1")["state"] == state

@@ -152,3 +152,37 @@ def test_redelivered_failure_does_not_double_bump_counters(wired, monkeypatch):
     ]
     assert status.bumps == [("B1", 0, 1)]
     assert store.upserts == []
+
+
+class FakeContext:
+    def __init__(self, ms):
+        self.ms = ms
+    def get_remaining_time_in_millis(self):
+        return self.ms
+
+
+def test_paper_that_runs_out_of_time_is_marked_failed(wired, monkeypatch):
+    import time
+
+    def slow(path, **kw):
+        try:
+            time.sleep(5)
+        except Exception:  # like the parser's per-page handlers
+            pytest.fail("the deadline was swallowed")
+
+    status, store = wired
+    monkeypatch.setattr(wh, "parse_pdf", slow)
+    ctx = FakeContext(wh.DEADLINE_MARGIN_S * 1000 + 50)
+    with pytest.raises(TimeoutError):
+        wh.handler({"Records": [{"body": json.dumps(MSG)}]}, ctx)
+    assert status.marks[0][2] == "failed" and "too long" in status.marks[0][3]
+    assert status.bumps == [("B1", 0, 1)]
+    assert store.upserts == []
+
+
+def test_deadline_is_cleared_after_a_paper(wired):
+    import signal
+    before = signal.getsignal(signal.SIGALRM)
+    wh.handler({"Records": [{"body": json.dumps(MSG)}]}, FakeContext(900_000))
+    assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
+    assert signal.getsignal(signal.SIGALRM) == before

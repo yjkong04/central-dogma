@@ -54,7 +54,7 @@ SEARCH_AGAIN = (
 
 _PART_LINE = re.compile(r"^\W*PART:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
 # In capitals it also counts at the end of a sentence, and the query may be on the next line.
-_SEARCH_LINE = re.compile(r"(?:^[\W\d]*(?i:SEARCH)|\bSEARCH):\s*(.*)$", re.MULTILINE)
+_SEARCH_LINE = re.compile(r"(?:^[\W\d]*(?i:SEARCH)|\bSEARCH)\**:\s*(.*)$", re.MULTILINE)
 
 
 def _queries(lines: list[str], limit: int) -> list[str]:

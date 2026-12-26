@@ -34,7 +34,7 @@ def test_search_requests_are_read_and_removed():
 
 
 @pytest.mark.parametrize("request_", ["\n\nSEARCH: a b c", " SEARCH: a b c", "\n1. SEARCH: a b c",
-                                      "\n**SEARCH:** a b c", "\nSEARCH:\na b c"])
+                                      "\n**SEARCH:** a b c", "\n**SEARCH**: a b c", "\nSEARCH:\na b c"])
 def test_search_requests_are_found_however_they_are_written(request_):
     answer = "Not covered [S1]." + request_
     assert read_searches(answer) == ["a b c"]
@@ -163,8 +163,9 @@ def test_first_answer_stands_when_the_second_search_fails():
     assert resp.answer == "Only A [1]."
 
 
-def test_evaluation_scores_the_answer_that_was_returned():
-    recorder = _Recorder(_Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome", ""]))
+@pytest.mark.parametrize("second", ["", "SEARCH: something else"])
+def test_evaluation_scores_the_answer_that_was_returned(second):
+    recorder = _Recorder(_Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome", second]))
     assert _ask(recorder).answer == "Only A [1]."
     assert [c.paper_id for c in recorder.context] == ["A"]
     assert recorder.raw_answer.startswith("Only A")

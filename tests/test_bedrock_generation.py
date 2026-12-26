@@ -43,7 +43,9 @@ def test_each_source_is_labelled_with_its_number_and_paper(monkeypatch):
     # No title: fall back to the paper id. Numbers follow the citation list.
     assert "[S2] P | Figure 1 caption: a dose-response curve" in prompt
 
-@pytest.mark.parametrize("reply", ["NO_ANSWER", "NO_ANSWER\n\nNot covered.", "Not covered.\n\nNO_ANSWER", "**NO_ANSWER**"])
+@pytest.mark.parametrize("reply", ["NO_ANSWER", "NO_ANSWER\n\nNot covered.", "Not covered.\n\nNO_ANSWER", "**NO_ANSWER**",
+                                   "Not covered.\n\nUsing only the provided sources: NO_ANSWER",
+                                   "Not covered.\n\nNO_ANSWER: insulin pumps are not mentioned."])
 def test_no_answer_becomes_refusal(monkeypatch, reply):
     monkeypatch.setattr(gen, "_boto3_client", lambda region: _FakeClaude(reply))
     g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")

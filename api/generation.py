@@ -25,7 +25,7 @@ import re
 import urllib.request
 from typing import Protocol
 
-from .citing import without_markers
+from .citing import SOURCE_MARKER, without_markers
 from .planning import SEARCH_AGAIN, SPLIT_PROMPT, read_parts
 from .schemas import Citation, Modality
 
@@ -63,13 +63,21 @@ class Generator(Protocol):
 _MAX_ANSWER_TOKENS = 1024
 _MAX_SPLIT_TOKENS = 200
 
-# At the start of the reply, or on a line of its own.
-_NO_ANSWER = re.compile(r"\A\W*NO_ANSWER\b|^\W*NO_ANSWER\W*$", re.IGNORECASE | re.MULTILINE)
+# At the start or end of the reply, or on a line of its own.
+_NO_ANSWER = re.compile(
+    r"\A\W*NO_ANSWER\b|\bNO_ANSWER\W*\Z|^\W*NO_ANSWER\W*$", re.IGNORECASE | re.MULTILINE
+)
 
 
 def _or_refusal(answer: str) -> str:
-    """Empty when the model refused. It may explain itself before or after saying so."""
-    return "" if _NO_ANSWER.search(answer) else answer
+    """Empty when the model refused, even if it explains itself around the marker.
+
+    A marker inside an answer that cites sources is about one part of the question, so
+    that answer is kept.
+    """
+    if _NO_ANSWER.search(answer):
+        return ""
+    return "" if "NO_ANSWER" in answer and not SOURCE_MARKER.search(answer) else answer
 
 
 # Each citation with the number it is cited by.

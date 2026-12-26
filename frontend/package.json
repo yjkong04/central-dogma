@@ -14,7 +14,7 @@
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-serif": "^5.3.1",
-    "next": "16.3.4",
+    "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

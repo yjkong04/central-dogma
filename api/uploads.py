@@ -86,12 +86,18 @@ def get_batch(batch_id: str) -> dict:
          "state": p.get("state", "pending"), "error": p.get("error")}
         for p in data["papers"]
     ]
+    state = batch.get("state", "pending")
+    total, done, failed = (int(batch.get(k, 0)) for k in ("total", "done", "failed"))
+    # Workers only bump the counters, so the last paper is what finishes an upload.
+    # "failed" stays reserved for an upload that was rejected as a whole.
+    if state == "running" and total and done + failed >= total:
+        state = "done"
     return {
         "batch_id": batch["batch_id"],
-        "state": batch.get("state", "pending"),
-        "total": int(batch.get("total", 0)),
-        "done": int(batch.get("done", 0)),
-        "failed": int(batch.get("failed", 0)),
+        "state": state,
+        "total": total,
+        "done": done,
+        "failed": failed,
         "error": batch.get("error"),
         "papers": papers,
     }

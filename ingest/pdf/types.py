@@ -12,6 +12,8 @@ from PIL import Image
 
 BBox = tuple[float, float, float, float]  # x0, y0, x1, y1 in page pixels
 
+SOFT_HYPHEN = "\u00ad"  # ends a block whose word continues on the next line
+
 
 class PdfIngestError(Exception):
     """Raised when a PDF cannot be rendered or parsed."""
@@ -33,7 +35,7 @@ class Page:
 
 @dataclass
 class Region:
-    kind: str  # "title" | "text" | "list" | "figure" | "table" | "caption"
+    kind: str  # "title" | "text" | "list" | "figure" | "table" | "caption" | "margin"
     bbox: BBox
     page: int
     score: float = 1.0

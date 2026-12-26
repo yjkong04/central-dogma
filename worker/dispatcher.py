@@ -9,6 +9,7 @@ the whole batch is marked failed and nothing is fanned out.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from urllib.parse import unquote_plus
 
 import boto3
@@ -54,6 +55,13 @@ def _dispatch_one(bucket: str, key: str) -> None:
         )
     except PlanError as exc:
         status_store.mark_batch_failed(batch_id, str(exc))
+        return
+
+    # Counted here, not at upload: only now is the number of papers known.
+    if not status_store.reserve_monthly("paper", len(entries), settings.paper_monthly_cap,
+                                        now=datetime.now(timezone.utc)):
+        status_store.mark_batch_failed(
+            batch_id, "This upload would pass the site's limit on papers for the month.")
         return
 
     # A lone PDF arrives under its S3 key; the name the person gave it is on the batch.

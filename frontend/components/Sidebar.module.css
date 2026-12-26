@@ -10,7 +10,8 @@
 .title { margin: 16px 0 4px; font-size: 0.8438rem; font-weight: 600; color: var(--muted); }
 .empty { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .list { list-style: none; margin: 0 -10px; padding: 0; }
-.item { width: 100%; padding: 7px 10px; border: none; border-radius: 4px; background: none; color: inherit; font-size: 0.875rem; line-height: 1.4; text-align: left; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+/* The space below is a border, not padding: a cut-off name would show through padding. */
+.item { width: 100%; padding: 7px 10px 0; border: none; border-bottom: 7px solid transparent; border-radius: 4px; background: none; color: inherit; font-size: 0.875rem; line-height: 1.4; text-align: left; cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .item:hover, .item[aria-current="true"] { background: var(--accent-weak); }
 .code { display: inline-block; margin-top: 20px; font-size: 0.875rem; }
 

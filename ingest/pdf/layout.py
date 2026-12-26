@@ -16,6 +16,8 @@ _LABEL_MAP = {
     "title": "title", "section-header": "title", "section_header": "title",
     "caption": "caption",
     "list-item": "list", "list": "list",
+    # Running heads, page numbers and journal logos: not part of the paper.
+    "page-header": "margin", "page-footer": "margin",
     "text": "text", "paragraph": "text", "plain text": "text",
 }
 

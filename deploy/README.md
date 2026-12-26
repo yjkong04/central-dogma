@@ -102,19 +102,23 @@ This builds the Next.js static export with `NEXT_PUBLIC_API_URL` baked in,
 syncs it to S3, and invalidates the CloudFront cache so the new build is
 served immediately.
 
-## 6. Set a billing alarm
+## 6. Set the spending limits
 
-Before sending real traffic, set a low-threshold billing alarm so an
-unexpected spike (or a misconfigured public endpoint) can't run up a
-surprise bill silently:
+The stack caps use per calendar month (UTC), counted in DynamoDB across all
+instances: `MonthlyQuestionCap` (300) and `MonthlyPaperCap` (100). Setting either
+to 0 removes that limit. Failed papers are not
+retried, except when the worker itself crashes.
 
-1. Console → **CloudWatch → Alarms → Billing** (or **Alarms → All alarms →
-   Create alarm**, metric `AWS/Billing` → `EstimatedCharges`, currency USD).
-2. Threshold: **$5**.
-3. Notification: an SNS topic that emails you.
+For an email at 50% and 100% of a monthly budget, pass `AlertEmail` (and
+`AlertAmount`, 5 USD by default):
 
-(Billing metrics are only published in **us-east-1**, so create the alarm
-there regardless of which region you deployed the stack to.)
+```bash
+sam deploy --parameter-overrides AlertEmail=you@example.com
+```
+
+AWS updates billing data about once a day, so the alert can arrive late, and it
+covers the whole account. The caps don't stop someone from flooding the public
+URL with requests that are refused.
 
 ## 7. Open the demo
 
@@ -142,17 +146,11 @@ which have **no free tier**:
 
 **Guardrails so a public endpoint can't run up a bill:**
 
-1. **Lambda reserved concurrency = small** (e.g. 2) — caps parallelism and
-   blast radius.
-2. **Hard daily request cap** in the app (env `CENTRALDOGMA_DEMO_DAILY_CAP`, default
-   e.g. 500) — best-effort per warm container; combined with reserved
-   concurrency this bounds worst-case spend. (A truly hard cross-instance
-   cap would need DynamoDB — deliberately omitted to avoid another service;
-   the concurrency + per-container cap + billing alarm is sufficient at
-   demo scale.)
+1. **Monthly caps** on questions and uploaded papers (step 6).
+2. **Daily request cap** in the app (`CENTRALDOGMA_DEMO_DAILY_CAP`, default 500),
+   best-effort per warm container.
 3. **Conservative `max_tokens`** on generation.
-4. **CloudWatch billing alarm** at a low threshold (e.g. $5) → email if
-   anything is off.
+4. **Budget alert** by email (step 6).
 
 **If you want literally $0:** the only non-free piece is Bedrock. Swapping
 generation for the CPU **cited-extractive** generator (no LLM) makes it

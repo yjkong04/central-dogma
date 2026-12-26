@@ -9,6 +9,8 @@ use an atomic ADD).
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import boto3
 from botocore.exceptions import ClientError
 
@@ -107,20 +109,40 @@ def read_batch(batch_id: str) -> dict | None:
     return {"batch": batch, "papers": _query_papers(batch_id)}
 
 
-def reserve_upload_slot(day: str, cap: int, ttl_epoch: int) -> bool:
+def _reserve(key: str, amount: int, cap: int, ttl_epoch: int) -> bool:
+    """Atomically take `amount` from a counter that may not pass `cap`."""
+    if amount > cap:
+        return False
     try:
         _table(get_settings().batches_table).update_item(
-            Key={"batch_id": f"cap#{day}"},
+            Key={"batch_id": key},
             UpdateExpression="SET #t = if_not_exists(#t, :ttl) ADD #n :one",
             ConditionExpression="attribute_not_exists(#n) OR #n < :cap",
             ExpressionAttributeNames={"#n": "n", "#t": "ttl"},
-            ExpressionAttributeValues={":one": 1, ":cap": cap, ":ttl": ttl_epoch},
+            # n < cap - amount + 1 is n + amount <= cap, which a condition can't compute
+            ExpressionAttributeValues={":one": amount, ":cap": cap - amount + 1, ":ttl": ttl_epoch},
         )
         return True
     except ClientError as exc:
         if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
             return False
         raise
+
+
+def reserve_upload_slot(day: str, cap: int, ttl_epoch: int) -> bool:
+    return _reserve(f"cap#{day}", 1, cap, ttl_epoch)
+
+
+def reserve_monthly(kind: str, amount: int, cap: int, *, now: datetime) -> bool:
+    """Take `amount` from this UTC month's allowance of "ask" or "paper".
+
+    Shared by every Lambda instance, so unlike the per-container daily cap it
+    bounds what the deployment can spend. A cap of 0 turns the limit off.
+    """
+    if cap <= 0:
+        return True
+    ttl_epoch = int((now + timedelta(days=62)).timestamp())
+    return _reserve(f"cap#{kind}#{now:%Y-%m}", amount, cap, ttl_epoch)
 
 
 def set_batch_total(batch_id: str, total: int, state: str = "running") -> None:

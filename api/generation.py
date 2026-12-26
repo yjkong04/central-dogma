@@ -63,13 +63,13 @@ class Generator(Protocol):
 _MAX_ANSWER_TOKENS = 1024
 _MAX_SPLIT_TOKENS = 200
 
-
-_NO_ANSWER_LINE = re.compile(r"^\W*NO_ANSWER\b", re.IGNORECASE | re.MULTILINE)
+# At the start of the reply, or on a line of its own.
+_NO_ANSWER = re.compile(r"\A\W*NO_ANSWER\b|^\W*NO_ANSWER\W*$", re.IGNORECASE | re.MULTILINE)
 
 
 def _or_refusal(answer: str) -> str:
     """Empty when the model refused. It may explain itself before or after saying so."""
-    return "" if _NO_ANSWER_LINE.search(answer) else answer
+    return "" if _NO_ANSWER.search(answer) else answer
 
 
 # Each citation with the number it is cited by.

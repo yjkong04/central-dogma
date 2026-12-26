@@ -34,9 +34,11 @@ class _Recorder:
         self.raw_answer = ""
 
     def generate(self, question: str, citations: list[Citation], **options) -> str:
-        self.context = citations
-        self.raw_answer = self._generator.generate(question, citations, **options)
-        return self.raw_answer
+        answer = self._generator.generate(question, citations, **options)
+        # After a second search, an empty answer isn't the one that readers get.
+        if answer or not self.context:
+            self.context, self.raw_answer = citations, answer
+        return answer
 
     def __getattr__(self, name: str):
         # Anything else, such as `split`, is the generator's own.

@@ -49,6 +49,13 @@ def test_no_answer_becomes_refusal(monkeypatch, reply):
     g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")
     assert g.generate("unrelated", [_text_citation()]) == ""
 
+
+def test_answer_that_covers_one_part_is_kept(monkeypatch):
+    reply = "Drug A works [S1].\n\nNO_ANSWER for drug B."
+    monkeypatch.setattr(gen, "_boto3_client", lambda region: _FakeClaude(reply))
+    g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")
+    assert g.generate("A and B?", [_text_citation()]) == reply
+
 def _figure_citation():
     return Citation(modality=Modality.FIGURE, paper_id="P", source_id="P:fig1", section="Results",
                     figure_label="Figure 1", image_uri="https://cdn.example/fig1.tif",

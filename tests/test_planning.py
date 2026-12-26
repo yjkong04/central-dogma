@@ -11,6 +11,7 @@ from api.pipeline import answer_question
 from api.planning import read_parts, read_searches, without_searches
 from api.schemas import AskRequest, Modality
 from api.store import DemoStore, Record
+from evaluation.harness import _Recorder
 
 
 @pytest.mark.parametrize("reply", ["ONE", " one\n", "", "PART: only one", "It asks one thing.\n\nONE",
@@ -30,6 +31,14 @@ def test_search_requests_are_read_and_removed():
     assert read_searches(answer) == ["a b c", "d e f"]
     assert without_searches(answer) == "It plateaus [S1]."
     assert read_searches("They search: nothing found [S1].") == []
+
+
+@pytest.mark.parametrize("request_", ["\n\nSEARCH: a b c", " SEARCH: a b c", "\n1. SEARCH: a b c",
+                                      "\n**SEARCH:** a b c", "\nSEARCH:\na b c"])
+def test_search_requests_are_found_however_they_are_written(request_):
+    answer = "Not covered [S1]." + request_
+    assert read_searches(answer) == ["a b c"]
+    assert without_searches(answer) == "Not covered [S1]."
 
 
 def _passage(paper, text):
@@ -90,8 +99,9 @@ def test_first_answer_stands_when_the_search_finds_nothing_new():
     assert len(g.asked) == 1
 
 
-def test_first_answer_stands_when_the_second_is_a_refusal():
-    g = _Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome", ""])
+@pytest.mark.parametrize("second", ["", "SEARCH: something else"])
+def test_first_answer_stands_when_the_second_is_empty(second):
+    g = _Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome", second])
     resp = _ask(g)
     assert resp.answer == "Only A [1]."
     assert [c.paper_id for c in resp.citations] == ["A"]
@@ -139,3 +149,22 @@ def test_first_answer_stands_when_the_second_call_fails():
 
     g = _Fails(replies=["Only A [S1].\nSEARCH: caspase inflammasome"])
     assert _ask(g).answer == "Only A [1]."
+
+
+def test_first_answer_stands_when_the_second_search_fails():
+    class _Fails(DemoStore):
+        def search_text(self, query, *args):
+            if "caspase" in query:
+                raise RuntimeError("database down")
+            return super().search_text(query, *args)
+
+    g = _Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome"])
+    resp = answer_question(AskRequest(question="lactate effects"), _Fails(records=STORE.records), g)
+    assert resp.answer == "Only A [1]."
+
+
+def test_evaluation_scores_the_answer_that_was_returned():
+    recorder = _Recorder(_Planner(replies=["Only A [S1].\nSEARCH: caspase inflammasome", ""]))
+    assert _ask(recorder).answer == "Only A [1]."
+    assert [c.paper_id for c in recorder.context] == ["A"]
+    assert recorder.raw_answer.startswith("Only A")

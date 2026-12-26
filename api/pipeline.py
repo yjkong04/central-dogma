@@ -77,13 +77,29 @@ def _parts(question: str, generator: Generator) -> list[str]:
         return []
 
 
-def _second_answer(question: str, context: list[Citation], generator: Generator) -> str:
-    """A second answer is a bonus too: without it, the first one stands."""
+def _answer_again(
+    req: AskRequest,
+    store: Store,
+    generator: Generator,
+    queries: list[str],
+    searches: list[list[Citation]],
+    context: list[Citation],
+) -> tuple[str, list[Citation]] | None:
+    """Look once more, for what the first answer lacks, and answer from what that finds.
+
+    The context keeps its size: the new searches share it with the first ones. None if
+    they find nothing new, or if anything fails, because the first answer is good enough
+    to keep.
+    """
     try:
-        return generator.generate(question, context)
+        wider = _context(searches + [_search(q, req, store) for q in queries], req)
+        if {c.source_id for c in wider} <= {c.source_id for c in context}:
+            return None
+        reply = without_searches(generator.generate(req.question, wider))
+        return (reply, wider) if reply else None
     except Exception:
-        logger.warning("the second answer failed; keeping the first", exc_info=True)
-        return ""
+        logger.warning("could not search again; keeping the first answer", exc_info=True)
+        return None
 
 
 def answer_question(req: AskRequest, store: Store, generator: Generator) -> AskResponse:
@@ -102,17 +118,11 @@ def answer_question(req: AskRequest, store: Store, generator: Generator) -> AskR
     context = _context(searches, req)
     if plans:
         reply = generator.generate(req.question, context, may_search=True)
-        if wanted := read_searches(reply):
-            # One more look for what is missing. The context keeps its size: the new
-            # searches share it with the first ones. The first answer stands unless
-            # the search turns up something new and leads to another answer.
-            more = searches + [_search(q, req, store) for q in wanted]
-            wider = _context(more, req)
-            if {c.source_id for c in wider} - {c.source_id for c in context}:
-                if (second := _second_answer(req.question, wider, generator)).strip():
-                    reply, context = second, wider
-                    best = max(c.score for found in more for c in found)
+        wanted = read_searches(reply)
         reply = without_searches(reply)
+        if wanted and (again := _answer_again(req, store, generator, wanted, searches, context)):
+            reply, context = again
+            best = max(best, *(c.score for c in context))
     else:
         reply = generator.generate(req.question, context)
 

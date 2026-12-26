@@ -143,9 +143,9 @@ Resources:
       VisibilityTimeout: 2700            # 3x the worker's 900s Timeout -- SQS's visibility clock starts at ReceiveMessage, not invoke, so a near-deadline invocation needs real headroom before redelivery
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt IngestDlq.Arn
-        # One attempt. A retry repeats up to 15 minutes of compute, and the paper
-        # is already marked failed, so nobody would see it succeed.
-        maxReceiveCount: 1
+        # The worker marks a paper it can't read as failed and doesn't retry it.
+        # This is for messages it never finished: Lambda throttled them or crashed.
+        maxReceiveCount: 3
 
   DispatcherFunction:
     Type: AWS::Serverless::Function

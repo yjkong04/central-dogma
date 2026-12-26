@@ -3,13 +3,15 @@
 stored, upserted to Aurora, status flipped.
 
 Every model/AWS dependency is reached through a module-level factory or a
-module-level name so the orchestration is unit-testable offline. A terminal
-failure marks the paper failed and re-raises so SQS retries -> DLQ.
+module-level name so the orchestration is unit-testable offline. A failure
+marks the paper failed and is logged, not retried. SQS redelivers only a message
+the worker never finished, from a crash or throttling, and then uses the DLQ.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import signal
 from contextlib import contextmanager
 
@@ -25,6 +27,8 @@ from ingest.pdf import parse_pdf
 from ingest.pdf.layout import YoloLayoutDetector
 from ingest.pdf.types import PdfIngestError
 from ingest.pipeline_records import build_records
+
+log = logging.getLogger(__name__)
 
 # Kept back from Lambda's limit, to record the failure before the process is killed.
 DEADLINE_MARGIN_S = 20
@@ -96,7 +100,7 @@ def _public_error(exc: BaseException) -> str:
     if isinstance(exc, OutOfTime):
         return "this paper took too long to read; long scans are the usual cause"
     # /batches is public, and AWS errors name accounts and resources. The full
-    # error still reaches the logs, since _ingest_one re-raises.
+    # error goes to the logs.
     return str(exc) if isinstance(exc, PdfIngestError) else "the paper could not be processed"
 
 
@@ -126,9 +130,9 @@ def _ingest_one(msg: dict, context=None) -> None:
     except (Exception, OutOfTime) as exc:
         if status_store.mark_paper(batch_id, status_id, "failed", error=_public_error(exc)):
             status_store.bump_counters(batch_id, failed=1)
-        if isinstance(exc, OutOfTime):  # Lambda's runtime expects an Exception
-            raise TimeoutError("ran out of time") from exc
-        raise
+        # Not raised again: the person has been told, so a retry would only
+        # repeat up to 15 minutes of compute.
+        log.exception("paper %s failed", status_id)
 
 
 def handler(event, context) -> None:

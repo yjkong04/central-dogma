@@ -92,11 +92,10 @@ def test_happy_path_upserts_and_marks_done(wired):
     assert status.bumps == [("B1", 1, 0)]
 
 
-def test_failure_marks_failed_and_reraises(wired, monkeypatch):
+def test_failure_marks_failed_and_is_not_retried(wired, monkeypatch):
     status, store = wired
     monkeypatch.setattr(wh, "parse_pdf", lambda path, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
-    with pytest.raises(RuntimeError):
-        wh.handler({"Records": [{"body": json.dumps(MSG)}]}, None)
+    wh.handler({"Records": [{"body": json.dumps(MSG)}]}, None)
     assert status.marks == [("B1", "batch-B1-0", "failed", "the paper could not be processed")]
     assert status.bumps == [("B1", 0, 1)]
     assert store.upserts == []
@@ -107,8 +106,7 @@ def test_unreadable_pdf_keeps_its_reason(wired, monkeypatch):
     status, _ = wired
     monkeypatch.setattr(wh, "parse_pdf",
                         lambda path, **kw: (_ for _ in ()).throw(PdfIngestError("cannot open PDF")))
-    with pytest.raises(PdfIngestError):
-        wh._ingest_one(dict(MSG))
+    wh._ingest_one(dict(MSG))
     assert status.marks[0][3] == "cannot open PDF"
 
 
@@ -144,8 +142,7 @@ def test_redelivered_failure_does_not_double_bump_counters(wired, monkeypatch):
     monkeypatch.setattr(wh, "parse_pdf", lambda path, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
     msg = json.loads(json.dumps(MSG))
     for _ in range(2):
-        with pytest.raises(RuntimeError):
-            wh._ingest_one(msg)
+        wh._ingest_one(msg)
     assert status.marks == [
         ("B1", "batch-B1-0", "failed", "the paper could not be processed"),
         ("B1", "batch-B1-0", "failed", "the paper could not be processed"),
@@ -173,8 +170,7 @@ def test_paper_that_runs_out_of_time_is_marked_failed(wired, monkeypatch):
     status, store = wired
     monkeypatch.setattr(wh, "parse_pdf", slow)
     ctx = FakeContext(wh.DEADLINE_MARGIN_S * 1000 + 50)
-    with pytest.raises(TimeoutError):
-        wh.handler({"Records": [{"body": json.dumps(MSG)}]}, ctx)
+    wh.handler({"Records": [{"body": json.dumps(MSG)}]}, ctx)
     assert status.marks[0][2] == "failed" and "too long" in status.marks[0][3]
     assert status.bumps == [("B1", 0, 1)]
     assert store.upserts == []
@@ -186,3 +182,11 @@ def test_deadline_is_cleared_after_a_paper(wired):
     wh.handler({"Records": [{"body": json.dumps(MSG)}]}, FakeContext(900_000))
     assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
     assert signal.getsignal(signal.SIGALRM) == before
+
+
+def test_a_failure_that_cannot_be_recorded_is_retried(wired, monkeypatch):
+    monkeypatch.setattr(wh, "parse_pdf", lambda path, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(wh.status_store, "mark_paper",
+                        lambda *a, **k: (_ for _ in ()).throw(ConnectionError("no DynamoDB")))
+    with pytest.raises(ConnectionError):
+        wh._ingest_one(dict(MSG))

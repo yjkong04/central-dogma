@@ -106,7 +106,8 @@ served immediately.
 
 The stack caps use per calendar month (UTC), counted in DynamoDB across all
 instances: `MonthlyQuestionCap` (300) and `MonthlyPaperCap` (100). Setting either
-to 0 removes that limit. Failed papers are not retried.
+to 0 removes that limit. Failed papers are not
+retried, except when the worker itself crashes.
 
 For an email at 50% and 100% of a monthly budget, pass `AlertEmail` (and
 `AlertAmount`, 5 USD by default):

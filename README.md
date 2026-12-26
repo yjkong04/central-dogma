@@ -150,7 +150,8 @@ YOLO/DETR layout model for reading order + figures. Deps: `pip install -r
 requirements-ingest.txt`. For the layout model, download `yolov8s-doclaynet.pt`
 from [hantian/yolo-doclaynet](https://huggingface.co/hantian/yolo-doclaynet).
 Tried on five PLOS papers and a simulated scan of one; other publishers' layouts
-are untested.
+are untested. Check numbers and formulas from scanned pages against the original,
+because OCR misreads some of them.
 
 ### Async PDF upload (experimental)
 

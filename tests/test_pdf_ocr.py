@@ -43,3 +43,13 @@ def test_ocr_model_is_not_loaded_until_a_page_needs_it(monkeypatch):
     monkeypatch.setattr(ocr, "_doctr_model", fail)
     page = _page(["this page already has plenty of embedded text"])
     assert text_for_page(page, ocr.DoctrOcr()) == page.native_text
+
+
+def test_worker_image_bakes_in_the_models_the_ocr_uses():
+    # A model missing from the image is downloaded on Lambda, where the disk is read-only.
+    from pathlib import Path
+
+    import ingest.pdf.ocr as ocr
+
+    dockerfile = (Path(__file__).parent.parent / "Dockerfile.worker").read_text()
+    assert f"ocr_predictor('{ocr.DETECTOR}', '{ocr.RECOGNIZER}', pretrained=True)" in dockerfile

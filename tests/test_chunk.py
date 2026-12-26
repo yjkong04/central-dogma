@@ -38,3 +38,9 @@ def test_chunks_never_span_sections():
     # Every text chunk belongs to exactly one known section.
     sections = {c.section for c in chunks if c.modality == "text"}
     assert sections == {"Methods", "Results"}
+
+
+def test_heading_without_text_gives_no_chunk():
+    paper = _paper()
+    paper.sections.insert(0, Section(title="Results and Discussion", text=" "))
+    assert all(c.content.strip() for c in chunk_paper(paper))

@@ -194,7 +194,7 @@ Resources:
       PackageType: Image
       Architectures: [arm64]
       Timeout: 900
-      MemorySize: 4096
+      MemorySize: 3008   # the most a new AWS account allows
       Environment:
         Variables:
           CENTRALDOGMA_AWS_REGION: !Ref AWS::Region

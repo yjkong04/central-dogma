@@ -16,13 +16,22 @@ RUN dnf install -y mesa-libGL libXext libSM libXrender libxcb && dnf clean all
 # torchvision resolve from plain PyPI instead pulls a build with a mismatched ABI
 # against the +cpu torch build ("operator torchvision::nms does not exist").
 COPY requirements-ingest.txt requirements.txt ./
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# Newer torch (seen with 2.11 to 2.16) aborts on Lambda arm64, which has no
+# /sys/devices/system/cpu: "Failed to initialize cpuinfo!".
+RUN pip install --no-cache-dir torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cpu
 # The next largest packages get layers of their own, at the versions the full
 # install below would pick. A push that drops restarts the layer it was sending,
 # so one multi-gigabyte layer may never get through on an ordinary connection.
 RUN pip install --no-cache-dir "opencv-python>=4.5,<6" -c requirements-ingest.txt
 RUN pip install --no-cache-dir scipy polars -c requirements-ingest.txt
-RUN pip install --no-cache-dir -r requirements-ingest.txt -r requirements.txt
+# docTR 1.2.0 asks for torch>=2.11, which would replace the pin above, so it goes
+# in without its dependencies and the others are then installed from its metadata.
+RUN pip install --no-cache-dir --no-deps "$(grep '^python-doctr==' requirements-ingest.txt)" \
+ && python -c "from importlib.metadata import requires; print('\n'.join(r for r in requires('python-doctr') if 'extra ==' not in r and not r.startswith('torch')))" > /tmp/doctr-deps.txt \
+ && grep -v '^python-doctr==' requirements-ingest.txt > /tmp/ingest.txt \
+ && printf 'torch==2.10.0\ntorchvision==0.25.0\n' > /tmp/pins.txt \
+ && pip install --no-cache-dir -c /tmp/pins.txt -r /tmp/doctr-deps.txt -r /tmp/ingest.txt -r requirements.txt \
+ && rm /tmp/doctr-deps.txt /tmp/ingest.txt /tmp/pins.txt
 # Fail the build if anything above swapped in a GPU build of torch: it is
 # gigabytes larger, and Lambda has no GPU.
 RUN python -c "import torch, torchvision; assert torch.version.cuda is None, torch.__version__"
@@ -34,9 +43,10 @@ COPY models/layout.pt /opt/models/layout.pt
 ENV CENTRALDOGMA_LAYOUT_CHECKPOINT_PATH=/opt/models/layout.pt
 
 # Bake the OCR weights too. Otherwise docTR downloads them into the home folder on
-# first use, and Lambda's file system is read-only outside /tmp.
+# first use, and Lambda's file system is read-only outside /tmp. These are the models
+# ingest/pdf/ocr.py names.
 ENV DOCTR_CACHE_DIR=/opt/models/doctr
-RUN python -c "from doctr.models import ocr_predictor; ocr_predictor(pretrained=True)" \
+RUN python -c "from doctr.models import ocr_predictor; ocr_predictor('fast_base', 'crnn_mobilenet_v3_large', pretrained=True)" \
  && chmod -R a+rX /opt/models/doctr
 ENV YOLO_CONFIG_DIR=/tmp
 

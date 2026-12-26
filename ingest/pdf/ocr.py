@@ -23,11 +23,18 @@ def text_for_page(page: Page, ocr: Ocr, min_chars: int = 20) -> list[TextBlock]:
     return page.native_text
 
 
+# docTR's default recognizer (crnn_vgg16_bn) reads a page about four times slower
+# for nearly the same text, and a six-page scan ran past the worker's 15 minutes.
+# Dockerfile.worker bakes in these two models, so change them there too.
+DETECTOR = "fast_base"
+RECOGNIZER = "crnn_mobilenet_v3_large"
+
+
 @lru_cache(maxsize=1)
 def _doctr_model():
     from doctr.models import ocr_predictor  # type: ignore
 
-    return ocr_predictor(pretrained=True)
+    return ocr_predictor(DETECTOR, RECOGNIZER, pretrained=True)
 
 
 class DoctrOcr:

@@ -28,7 +28,8 @@ class Chunk:
 
 def _split_with_overlap(text: str, max_chars: int, overlap: int) -> list[str]:
     if len(text) <= max_chars:
-        return [text]
+        # A heading with nothing under it has no text, and Titan rejects empty input.
+        return [text] if text.strip() else []
     out: list[str] = []
     start = 0
     n = len(text)

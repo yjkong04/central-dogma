@@ -5,6 +5,8 @@ adapter is exercised only by slow-marked integration tests.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 from PIL import Image
 
 from .types import Ocr, Page, TextBlock
@@ -21,19 +23,29 @@ def text_for_page(page: Page, ocr: Ocr, min_chars: int = 20) -> list[TextBlock]:
     return page.native_text
 
 
+# docTR's default recognizer (crnn_vgg16_bn) reads a page about four times slower
+# for nearly the same text, and a six-page scan ran past the worker's 15 minutes.
+# Dockerfile.worker bakes in these two models, so change them there too.
+DETECTOR = "fast_base"
+RECOGNIZER = "crnn_mobilenet_v3_large"
+
+
+@lru_cache(maxsize=1)
+def _doctr_model():
+    from doctr.models import ocr_predictor  # type: ignore
+
+    return ocr_predictor(DETECTOR, RECOGNIZER, pretrained=True)
+
+
 class DoctrOcr:
-    """Real CPU OCR via docTR. Lazy-imported so the dep is optional."""
-
-    def __init__(self) -> None:
-        from doctr.models import ocr_predictor  # type: ignore
-
-        self._model = ocr_predictor(pretrained=True)
+    """Real CPU OCR via docTR. Lazy-imported so the dep is optional, and loaded
+    on the first page that needs it: most PDFs have text and never do."""
 
     def run(self, image: Image.Image, page: int) -> list[TextBlock]:
         import numpy as np
 
         arr = np.array(image.convert("RGB"))
-        result = self._model([arr])
+        result = _doctr_model()([arr])
         w, h = image.size
         blocks: list[TextBlock] = []
         for pg in result.pages:

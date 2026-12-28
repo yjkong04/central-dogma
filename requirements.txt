@@ -1,14 +1,14 @@
-fastapi==0.115.6
-uvicorn[standard]==0.54.0
-pydantic==2.10.4
-pydantic-settings==2.15.0
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
 # Ingestion (Week 2): route Python TLS through the OS trust store so HTTPS to
 # NCBI works behind TLS-inspecting proxies. Fetch/parse otherwise use stdlib.
-truststore==0.10.4
+truststore==0.10.5
 
 # pgvector dense-retrieval path (query embedding + DB access). The heavy HF
 # embedder itself lives in requirements-ml.txt so the demo image stays slim.
-psycopg[binary]==3.3.6
-pgvector==0.3.6
+psycopg[binary]==3.3.10
+pgvector==0.5.1
 numpy==2.2.1
-boto3==1.43.91
+boto3==1.45.7

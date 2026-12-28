@@ -10,18 +10,37 @@ a question that one paper answers is answered from that paper. The assembler:
 4. keeps the strongest chunks that fit the passage limit and character budget,
 5. keeps a few top figures (the multimodal signal).
 
+When a question was searched in parts, the search for the whole question fills half
+the space and the parts take turns at the rest, so that one part can't crowd out the
+others. That shares the space between parts of the question, not between papers.
+
 It operates on a larger candidate pool than the final context so there is
 something to choose from. Citations are returned in score order.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from itertools import zip_longest
+
 from .schemas import Citation, Modality
 
 
+def _merged(*ranked: list[Citation]) -> list[Citation]:
+    return [c for turn in zip_longest(*ranked) for c in turn if c is not None]
+
+
+def _by_turns(searches: Sequence[list[Citation]], modality: Modality) -> list[Citation]:
+    """Every other place goes to the first search; the rest take turns at the others."""
+    ranked = [
+        sorted((c for c in s if c.modality == modality), key=lambda c: c.score, reverse=True)
+        for s in searches
+    ]
+    return _merged(*ranked[:1], _merged(*ranked[1:]))
+
+
 def assemble_context(
-    citations: list[Citation],
-    *,
+    *searches: list[Citation],
     char_budget: int = 30000,
     per_section_cap: int = 8,
     max_text: int = 24,
@@ -29,19 +48,14 @@ def assemble_context(
     min_score: float = 0.0,
     min_ratio: float = 0.0,
 ) -> list[Citation]:
-    best = max((c.score for c in citations), default=0.0)
-    bar = max(min_score, best * min_ratio)
-    citations = [c for c in citations if c.score >= bar]
-    text = sorted(
-        (c for c in citations if c.modality == Modality.TEXT),
-        key=lambda c: c.score,
-        reverse=True,
-    )
-    figures = sorted(
-        (c for c in citations if c.modality == Modality.FIGURE),
-        key=lambda c: c.score,
-        reverse=True,
-    )
+    """Build the context from one or more searches, the whole question's first."""
+    strong: list[list[Citation]] = []
+    for found in searches:
+        best = max((c.score for c in found), default=0.0)
+        bar = max(min_score, best * min_ratio)
+        strong.append([c for c in found if c.score >= bar])
+    text = _by_turns(strong, Modality.TEXT)
+    figures = _by_turns(strong, Modality.FIGURE)
 
     chosen_text: list[Citation] = []
     seen_ids: set[str] = set()

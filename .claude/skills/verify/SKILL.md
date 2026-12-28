@@ -16,7 +16,7 @@ Judge the app by using it. Don't verify a change you wrote. Don't edit any track
    - Viewer, from `frontend/`: `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100 npm run build`, then
      `python3 -m http.server 3200 --bind 127.0.0.1 -d out`. The API address is fixed when you build.
 4. **Use the viewer** at 1280×800 and 390×844. Take a screenshot of each step and look at it.
-   - Ask "How does response change with dose?" in the "Your question" textbox. An answer and three sources appear.
+   - Ask "How does response change with dose?" in the "Your question" textbox. An answer and two sources appear.
    - Open each source with its numbered button. At least one must support the answer directly.
    - Ask a second question, then go back to the first from "Your questions" (behind "Menu" on a phone).
    - Use whatever the change touches, twice. Check for console errors, cut-off text and sideways scrolling.
@@ -29,7 +29,8 @@ Judge the app by using it. Don't verify a change you wrote. Don't edit any track
 6. **Clean up.** Stop what you started and remove the worktree. Keep the screenshots.
 
 **The demo can't show these**, so list them as "Not checked" if the change touches them: refusing a question the
-papers don't answer (the demo answers anything), citation marks inside an answer, uploads, and anything on AWS.
+papers don't answer (the demo answers anything), splitting a question or searching again (they need Claude), uploads,
+and anything on AWS.
 
 **Report:** PASS, FAIL or BLOCKED and the commit on the first line. Then new problems, "Already on main", what
 you didn't check, and where the screenshots are. If you couldn't use the viewer, that's BLOCKED, never PASS.

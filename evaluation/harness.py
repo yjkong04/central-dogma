@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from api.generation import Generator
 from api.pipeline import answer_question
+from api.planning import without_searches
 from api.schemas import AskRequest, Citation
 from api.store import ScoredRecord, Store
 
@@ -33,10 +34,16 @@ class _Recorder:
         self.context: list[Citation] = []
         self.raw_answer = ""
 
-    def generate(self, question: str, citations: list[Citation]) -> str:
-        self.context = citations
-        self.raw_answer = self._generator.generate(question, citations)
-        return self.raw_answer
+    def generate(self, question: str, citations: list[Citation], **options) -> str:
+        answer = self._generator.generate(question, citations, **options)
+        # After a second search, an empty answer isn't the one that readers get.
+        if without_searches(answer) or not self.context:
+            self.context, self.raw_answer = citations, answer
+        return answer
+
+    def __getattr__(self, name: str):
+        # Anything else, such as `split`, is the generator's own.
+        return getattr(self._generator, name)
 
 
 @dataclass

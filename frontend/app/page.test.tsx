@@ -102,7 +102,7 @@ describe("Page", () => {
       .mockResolvedValueOnce({ ...answeredMarkers, question: "Does dose matter in mice?" } as AskResponse);
     render(<Page />);
     ask(Q);
-    expect(await screen.findByText("Searched 18 papers, used 1: 1 passage and 1 figure")).toBeInTheDocument();
+    expect(await screen.findByText("Searched 18 papers, used 1 (1 passage and 1 figure)")).toBeInTheDocument();
     expect(screen.queryByText(/Understood as/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Your question")).toHaveAttribute("placeholder", "Ask a follow-up or a new question");
     ask("and in mice?");

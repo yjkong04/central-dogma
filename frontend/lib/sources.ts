@@ -25,7 +25,7 @@ export function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-// "Searched 18 papers, used 2: 5 passages and 1 figure", or without a number of papers
+// "Searched 18 papers, used 2 (5 passages and 1 figure)", or without a number of papers
 // searched, "Based on 5 passages and 1 figure from 2 papers".
 export function describeEvidence(citations: Citation[], searched?: number | null): string {
   const figures = citations.filter((c) => c.modality === "figure").length;
@@ -37,6 +37,6 @@ export function describeEvidence(citations: Citation[], searched?: number | null
   ].filter(Boolean);
   const sources = parts.join(" and ");
   return searched
-    ? `Searched ${count(searched, "paper")}, used ${papers}: ${sources}`
+    ? `Searched ${count(searched, "paper")}, used ${papers} (${sources})`
     : `Based on ${sources} from ${count(papers, "paper")}`;
 }

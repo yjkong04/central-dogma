@@ -26,8 +26,8 @@ describe("describeEvidence", () => {
     expect(describeEvidence([cite("figure", "A", "1")])).toBe("Based on 1 figure from 1 paper");
   });
   it("says how many papers were searched, when known", () => {
-    expect(describeEvidence([cite("text", "A", "1"), cite("text", "B", "2")], 18)).toBe("Searched 18 papers, used 2: 2 passages");
-    expect(describeEvidence([cite("figure", "A", "1")], 1)).toBe("Searched 1 paper, used 1: 1 figure");
+    expect(describeEvidence([cite("text", "A", "1"), cite("text", "B", "2")], 18)).toBe("Searched 18 papers, used 2 (2 passages)");
+    expect(describeEvidence([cite("figure", "A", "1")], 1)).toBe("Searched 1 paper, used 1 (1 figure)");
   });
 });
 

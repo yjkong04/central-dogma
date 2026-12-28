@@ -6,11 +6,13 @@ import styles from "./AnswerView.module.css";
 export function AnswerView({
   answer,
   citations,
+  papersSearched,
   activeSourceId,
   onOpenSource,
 }: {
   answer: string;
   citations: Citation[];
+  papersSearched?: number | null;
   activeSourceId: string | null;
   onOpenSource: (sourceId: string) => void;
 }) {
@@ -19,7 +21,7 @@ export function AnswerView({
   return (
     <div>
       <p className={styles.summary} role="status">
-        {cited ? `Based on ${describeEvidence(citations)}` : "This answer cites no sources"}
+        {cited ? describeEvidence(citations, papersSearched) : "This answer cites no sources"}
       </p>
       <p className={styles.answer}>
         {tokens.map((t, i) =>

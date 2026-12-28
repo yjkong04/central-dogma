@@ -96,4 +96,34 @@ describe("Page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open source 2, Figure 3" }));
     expect(pane.scrollTop).toBe(0);
   });
+  it("sends the question before with a follow-up, and shows how it was understood", async () => {
+    const spy = vi.spyOn(api, "ask")
+      .mockResolvedValueOnce({ ...answeredMarkers, question: Q, papers_searched: 18 } as AskResponse)
+      .mockResolvedValueOnce({ ...answeredMarkers, question: "Does dose matter in mice?" } as AskResponse);
+    render(<Page />);
+    ask(Q);
+    expect(await screen.findByText("Searched 18 papers, used 1: 1 passage and 1 figure")).toBeInTheDocument();
+    expect(screen.queryByText(/Understood as/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Your question")).toHaveAttribute("placeholder", "Ask a follow-up or a new question");
+    ask("and in mice?");
+    expect(await screen.findByText("Understood as: Does dose matter in mice?")).toBeInTheDocument();
+    expect(spy.mock.calls[0][0]).toEqual({ question: Q });
+    expect(spy.mock.calls[1][0]).toEqual({
+      question: "and in mice?",
+      previous: { question: Q, answer: answeredMarkers.answer, paper_ids: ["DEMO-0001"] },
+    });
+  });
+  it("starts afresh from the first screen, or where the server can't read follow-ups", async () => {
+    const spy = vi.spyOn(api, "ask")
+      .mockResolvedValueOnce(answeredMarkers as AskResponse)
+      .mockResolvedValue({ ...answeredMarkers, question: Q } as AskResponse);
+    render(<Page />);
+    ask(Q);
+    await reader();
+    ask("a second question");
+    await reader();
+    fireEvent.click(screen.getByRole("button", { name: "New question" }));
+    ask("a third question");
+    expect(spy.mock.calls.map(([req]) => req.previous)).toEqual([undefined, undefined, undefined]);
+  });
 });

@@ -19,6 +19,10 @@ export interface AskResponse {
   backend: string;
   confidence: number | null;
   sections_covered: number;
+  /** The question as it was understood, with a follow-up written out in full. Null where the server can't read follow-ups. */
+  question?: string | null;
+  /** Null for a question about one paper. */
+  papers_searched?: number | null;
 }
 
 export interface AskRequest {
@@ -27,8 +31,15 @@ export interface AskRequest {
   top_k_figures?: number;
   /** Answer from this paper only. */
   paper_id?: string;
+  previous?: Previous;
 }
 
+/** The question before, so that a follow-up can refer to it. */
+export interface Previous {
+  question: string;
+  answer: string;
+  paper_ids: string[];
+}
 
 export interface UploadLimits {
   max_pdf_mb: number;

@@ -17,6 +17,11 @@ describe("StatusBanner", () => {
   it("explains a refusal as a status", () => {
     render(<StatusBanner response={refused} error={null} onRetry={() => {}} />);
     expect(screen.getByRole("status")).toHaveTextContent(/don't support an answer/i);
+    expect(screen.getByRole("status")).not.toHaveTextContent("Searched");
+  });
+  it("says how many papers were searched before a refusal", () => {
+    render(<StatusBanner response={{ ...refused, papers_searched: 18 }} error={null} onRetry={() => {}} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Searched 18 papers. Nothing relevant enough");
   });
   it("says so when the answer comes from synthetic demo data", () => {
     render(<StatusBanner response={{ ...answered, backend: "demo" }} error={null} onRetry={() => {}} />);

@@ -109,6 +109,13 @@ searched part by part, so that one part can't crowd out the others. If its answe
 has to say that something isn't covered, Claude may ask for one more search and then answer
 again. That second answer roughly doubles the cost of the question. `CENTRALDOGMA_SEARCH_BY_PARTS=false` turns both off.
 
+Claude can also read follow-ups. Send the question before as `previous`
+(`{"question": ..., "answer": ..., "paper_ids": [...]}`, where `question` is the one in its
+response and `paper_ids` are the papers it cited), and "Does that hold in mice?" is
+written out as a full question, then searched in every paper and again in the earlier
+ones. The response's `question` shows how it was read. The earlier answer is never used as
+a source. `papers_searched` is the number of papers looked through.
+
 ### Web viewer (Next.js)
 
 A local viewer renders the cited answer with an evidence panel of source cards;

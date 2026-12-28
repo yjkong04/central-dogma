@@ -20,10 +20,14 @@ describe("paperUrl", () => {
 describe("describeEvidence", () => {
   it("counts passages, figures and distinct papers", () => {
     expect(describeEvidence([cite("text", "A", "1"), cite("text", "B", "2"), cite("figure", "A", "3")]))
-      .toBe("2 passages and 1 figure from 2 papers");
+      .toBe("Based on 2 passages and 1 figure from 2 papers");
   });
   it("leaves out a kind with no sources", () => {
-    expect(describeEvidence([cite("figure", "A", "1")])).toBe("1 figure from 1 paper");
+    expect(describeEvidence([cite("figure", "A", "1")])).toBe("Based on 1 figure from 1 paper");
+  });
+  it("says how many papers were searched, when known", () => {
+    expect(describeEvidence([cite("text", "A", "1"), cite("text", "B", "2")], 18)).toBe("Searched 18 papers, used 2: 2 passages");
+    expect(describeEvidence([cite("figure", "A", "1")], 1)).toBe("Searched 1 paper, used 1: 1 figure");
   });
 });
 

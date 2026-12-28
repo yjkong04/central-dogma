@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir torch==2.10.0 torchvision==0.25.0 --index-url htt
 # install below would pick. A push that drops restarts the layer it was sending,
 # so one multi-gigabyte layer may never get through on an ordinary connection.
 RUN pip install --no-cache-dir "opencv-python>=4.5,<6" -c requirements-ingest.txt
-RUN pip install --no-cache-dir scipy polars -c requirements-ingest.txt
+RUN pip install --no-cache-dir scipy -c requirements-ingest.txt
 # docTR 1.2.0 asks for torch>=2.11, which would replace the pin above, so it goes
 # in without its dependencies and the others are then installed from its metadata.
 RUN pip install --no-cache-dir --no-deps "$(grep '^python-doctr==' requirements-ingest.txt)" \

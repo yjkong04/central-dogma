@@ -6,8 +6,6 @@ Pillow==13.0.0
 numpy==2.4.6
 # Older releases cap pypdfium2 below 5, so pip can't install them with the pin above.
 python-doctr==1.2.0
-# 8.3.0 pins numpy<2.0.0, conflicting with the numpy==2.4.6 pin above (shared
-# with requirements.txt). 8.3.203 drops that upper bound for the base install
-# (kept only for the unused "export" extra) -- same public YOLO(...).predict()
-# API, no code change needed.
+# 8.3.0 capped numpy below 2, which conflicts with the pin above (shared with
+# requirements.txt). Later releases only keep that cap for the unused "export" extra.
 ultralytics==8.4.255

@@ -1,12 +1,11 @@
 name: frontend CI
 
+# No path filter: a required check that never starts leaves the pull request waiting forever.
 on:
   push:
     branches: [main]
-    paths: ["frontend/**", ".github/workflows/frontend-ci.yml"]
   pull_request:
     branches: [main]
-    paths: ["frontend/**", ".github/workflows/frontend-ci.yml"]
 
 concurrency:
   group: frontend-ci-${{ github.ref }}

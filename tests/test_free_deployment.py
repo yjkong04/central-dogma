@@ -64,10 +64,16 @@ def test_no_reply_from_gemini_is_a_refusal(monkeypatch, payload):
 
 
 def test_used_up_quota_is_told_apart_from_other_failures(monkeypatch):
-    for code, error in ((429, gen.GeneratorBusy), (500, urllib.error.HTTPError)):
+    for code, error in ((429, gen.GeneratorBusy), (500, gen.GeneratorUnavailable)):
         g, _ = _gemini(monkeypatch, urllib.error.HTTPError("u", code, "m", {}, None))
         with pytest.raises(error):
             g.generate("q", [_citation()])
+
+
+def test_a_gemini_timeout_is_not_a_crash(monkeypatch):
+    g, _ = _gemini(monkeypatch, TimeoutError())
+    with pytest.raises(gen.GeneratorUnavailable):
+        g.generate("q", [_citation()])
 
 
 def test_gemini_needs_a_key():
@@ -141,6 +147,24 @@ def test_an_unknown_country_is_refused_only_on_vercel(site, monkeypatch):
     assert _ask(site).status_code == 451
 
 
+def test_the_daily_cap_counts_questions_under_the_prefix(site, monkeypatch):
+    monkeypatch.setenv("CENTRALDOGMA_DEMO_DAILY_CAP", "1")
+    cfg.get_settings.cache_clear()
+    importlib.reload(sys.modules["api.main"])
+    monkeypatch.delitem(sys.modules, "api.vercel")
+    capped = TestClient(importlib.import_module("api.vercel").app)
+    monkeypatch.setattr(gen.GeminiGenerator, "_reply", lambda *args: "Response rises [S1].")
+    assert [_ask(capped, "KR").status_code for _ in range(2)] == [200, 429]
+
+
+def test_a_failing_model_asks_the_reader_to_retry(site, monkeypatch):
+    def fail(*args):
+        raise gen.GeneratorUnavailable
+
+    monkeypatch.setattr(gen.GeminiGenerator, "_reply", fail)
+    assert _ask(site, "KR").status_code == 503
+
+
 def test_used_up_quota_reaches_the_reader_as_a_message(site, monkeypatch):
     def busy(*args):
         raise gen.GeneratorBusy
@@ -148,3 +172,16 @@ def test_used_up_quota_reaches_the_reader_as_a_message(site, monkeypatch):
     monkeypatch.setattr(gen.GeminiGenerator, "_reply", busy)
     resp = _ask(site, "KR")
     assert resp.status_code == 429 and "limit" in resp.json()["detail"]
+
+
+def test_a_follow_up_over_the_quota_is_not_searched_as_it_stands(site, monkeypatch):
+    calls = []
+
+    def busy(*args):
+        calls.append(args)
+        raise gen.GeneratorBusy
+
+    monkeypatch.setattr(gen.GeminiGenerator, "_reply", busy)
+    previous = {"question": "What happens?", "answer": "It rises.", "paper_ids": []}
+    resp = site.post("/api/ask", json={"question": "In mice too?", "previous": previous})
+    assert resp.status_code == 429 and len(calls) == 1

@@ -16,7 +16,7 @@ import logging
 from .citing import number_citations, without_markdown
 from .config import get_settings
 from .context import assemble_context, sections_covered
-from .generation import Generator
+from .generation import Generator, GeneratorBusy
 from .planning import read_searches, without_searches
 from .schemas import AskRequest, AskResponse, Citation
 from .store import ScoredRecord, Store
@@ -87,6 +87,8 @@ def _follow_up(req: AskRequest, generator: Generator) -> str | None:
         return None
     try:
         return generator.follow_up(req.question, req.previous)
+    except GeneratorBusy:
+        raise  # the answer would fail too, so say why now
     except Exception:
         logger.warning("could not read the follow-up; taking it as it stands", exc_info=True)
         return None
@@ -96,6 +98,8 @@ def _parts(question: str, generator: Generator) -> list[str]:
     """The question's parts. Splitting is a bonus, so a failure must not lose the answer."""
     try:
         return generator.split(question)
+    except GeneratorBusy:
+        raise  # the answer would fail too, so say why now
     except Exception:
         logger.warning("could not split the question; searching it whole", exc_info=True)
         return []

@@ -20,7 +20,7 @@ After that, every merge to `main` updates the site. Other branches aren't deploy
 - **Countries:** Google [doesn't allow](https://ai.google.dev/gemini-api/terms) the free tier for people in
   the EEA, the UK or Switzerland. `api/vercel.py` refuses questions from there. The page itself still opens.
 - **Privacy:** Google may read what people ask and use it to improve its products. The page says so.
-- **Quota:** a question takes 1 to 4 Gemini calls. Over the quota, the site asks people to come back later.
+- **Quota:** a question takes 2 to 4 Gemini calls. Over the quota, the site asks people to come back later.
   Your quota is shown in [AI Studio](https://aistudio.google.com/rate-limit).
 - **Size:** the function must stay under 225 MB, so it uses an 8-bit copy of the search model.
 

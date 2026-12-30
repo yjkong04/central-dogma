@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 # What this deployment runs, unless the project's settings say otherwise. These are read
 # when the API is imported, so they come first.
 os.environ.setdefault("CENTRALDOGMA_STORE_BACKEND", "file")
+os.environ.setdefault("CENTRALDOGMA_DEMO_CORPUS_PATH", "api/data/free_corpus.json")
 os.environ.setdefault("CENTRALDOGMA_EMBEDDER", "onnx")
 os.environ.setdefault("CENTRALDOGMA_GENERATOR", "gemini")
 

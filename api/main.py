@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from botocore.exceptions import ClientError
 
 from .config import get_settings
-from .generation import Generator, GeneratorBusy, build_generator
+from .generation import Generator, GeneratorBusy, GeneratorUnavailable, build_generator
 from .pipeline import answer_question
 from .ratelimit import DailyCapMiddleware
 from .schemas import (
@@ -62,6 +62,13 @@ async def _generator_busy_handler(request, exc):
     # The free quota has a limit per minute and one per day, and the reply doesn't say which.
     return JSONResponse(status_code=429, content={
         "detail": "This site has reached its limit for free answers. Try again in a minute, or tomorrow."})
+
+
+@app.exception_handler(GeneratorUnavailable)
+async def _generator_unavailable_handler(request, exc):
+    # Logged because a wrong key looks the same to the reader as a passing fault.
+    logger.error("no answer from the model: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "the answer service is unavailable; retry shortly"})
 
 
 @app.exception_handler(ClientError)

@@ -30,6 +30,9 @@ _MODEL_FILES = {
     "tokenizer.json": ("tokenizer.json", "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"),
 }
 
+# Not the AWS demo's file: that one is embedded with another model. api/vercel.py reads this.
+_CORPUS = "api/data/free_corpus.json"
+
 
 def _get(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=120) as resp:
@@ -67,9 +70,9 @@ def load_from_s3(pmcid: str) -> ParsedPaper:
 
 
 def main() -> None:
-    settings = get_settings()
-    fetch_model(Path(settings.onnx_model_dir))
-    build(PMCIDS, OnnxEmbedder(settings.onnx_model_dir), settings.demo_corpus_path, load_from_s3)
+    model_dir = get_settings().onnx_model_dir
+    fetch_model(Path(model_dir))
+    build(PMCIDS, OnnxEmbedder(model_dir), _CORPUS, load_from_s3)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
-      "*": false
+      "**": false
     }
   },
   "services": {
@@ -19,7 +19,7 @@
       "buildCommand": "python -m scripts.build_free_demo",
       "functions": {
         "api/vercel.py": {
-          "maxDuration": 120,
+          "maxDuration": 300,
           "excludeFiles": "{frontend,tests,evaluation,worker,deploy,docs,db,.github,.claude}/**"
         }
       }

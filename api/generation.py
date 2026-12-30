@@ -303,6 +303,10 @@ class GeneratorBusy(Exception):
     """The model's quota is used up for now."""
 
 
+class GeneratorUnavailable(Exception):
+    """The model couldn't be reached, or failed."""
+
+
 _GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -342,7 +346,9 @@ class GeminiGenerator(HostedGenerator):
         except urllib.error.HTTPError as err:
             if err.code == 429:
                 raise GeneratorBusy from err
-            raise
+            raise GeneratorUnavailable(f"Gemini answered {err.code}") from err
+        except OSError as err:  # no connection, or no reply in time
+            raise GeneratorUnavailable("Gemini could not be reached") from err
         # No candidates, or one without content, means Gemini declined to reply.
         candidate = (payload.get("candidates") or [{}])[0]
         found = candidate.get("content", {}).get("parts", [])

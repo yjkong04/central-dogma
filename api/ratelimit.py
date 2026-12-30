@@ -22,7 +22,9 @@ class DailyCapMiddleware(BaseHTTPMiddleware):
         self._count = 0
 
     async def dispatch(self, request, call_next):
-        if request.url.path == self._path:
+        # Below a mount (api/vercel.py), the URL still starts with the mount's prefix.
+        path = request.url.path.removeprefix(request.scope.get("root_path", ""))
+        if path == self._path:
             today = int(time.time() // 86400)
             if today != self._day:
                 self._day, self._count = today, 0

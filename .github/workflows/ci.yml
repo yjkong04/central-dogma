@@ -49,6 +49,32 @@ jobs:
           CENTRALDOGMA_TEST_DB: "1"
         run: python -m pytest -q
 
+  # Builds the upload dispatcher as a deploy would, then loads it from the build
+  # alone, so a missing top-level import fails here. Imports inside functions
+  # aren't checked. It doesn't contact AWS.
+  dispatcher:
+    name: dispatcher build
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      SAM_CLI_TELEMETRY: "0"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Build
+        working-directory: deploy
+        run: sam build DispatcherFunction
+
+      - name: Load the handler
+        working-directory: deploy/.aws-sam/build/DispatcherFunction
+        run: python -c "from worker.dispatcher import handler"
+
   # Runs only on main, and only after every test job above has passed.
   publish:
     name: publish image

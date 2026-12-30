@@ -187,6 +187,8 @@ Resources:
                 Rules:
                   - Name: prefix
                     Value: uploads/
+    Metadata:
+      BuildMethod: makefile  # build-DispatcherFunction in the Makefile
 
   IngestWorkerFunction:
     Type: AWS::Serverless::Function

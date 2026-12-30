@@ -78,7 +78,11 @@ FOLLOW_UP_PROMPT = (
     "NEW"
 )
 
-_FOLLOW_UP_LINE = re.compile(r"^\W*QUESTION:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+# The question may start on the next line and run over several. It ends at a line that ends
+# in a question mark, or at an empty line, so that a remark after it isn't taken in.
+_FOLLOW_UP = re.compile(
+    r"^\W*QUESTION:\s*(.+?)(?:(?<=\?)[\"'*]*[ \t]*$|\n[ \t]*\n|\Z)", re.IGNORECASE | re.MULTILINE | re.DOTALL
+)
 _MARKER = re.compile(r"\[\d+\]")
 _PART_LINE = re.compile(r"^\W*PART:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
 # In capitals it also counts at the end of a sentence, and the query may be on the next line.
@@ -105,9 +109,10 @@ def follow_up_request(question: str, earlier_question: str, earlier_answer: str)
 
 def read_follow_up(reply: str) -> str | None:
     """The follow-up as a full question, or None when the question stands on its own."""
+    found = _FOLLOW_UP.search(reply)
     # Not cut to a query's length: this becomes the question that is answered.
-    questions = (line.strip("\"'* \t") for line in _FOLLOW_UP_LINE.findall(reply))
-    return next((q for q in questions if len(q) >= 3), None)
+    question = " ".join(found[1].split()).strip("\"'* ") if found else ""
+    return question if len(question) >= 3 and question.upper() != "NEW" else None
 
 
 def read_parts(reply: str) -> list[str]:

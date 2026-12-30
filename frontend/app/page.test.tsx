@@ -113,6 +113,22 @@ describe("Page", () => {
       previous: { question: Q, answer: answeredMarkers.answer, paper_ids: ["DEMO-0001"] },
     });
   });
+  it("keeps the earlier answer in reach when a follow-up fails", async () => {
+    const spy = vi.spyOn(api, "ask")
+      .mockResolvedValueOnce({ ...answeredMarkers, question: Q } as AskResponse)
+      .mockRejectedValueOnce(new Error("Not ready"))
+      .mockResolvedValue({ ...answeredMarkers, question: Q } as AskResponse);
+    render(<Page />);
+    ask(Q);
+    await reader();
+    ask("and in mice?");
+    await screen.findByText("Not ready");
+    expect(screen.getByPlaceholderText("Ask a follow-up or a new question")).toBeInTheDocument();
+    ask("and in rats?");
+    await reader();
+    expect(spy.mock.calls[2][0].previous).toEqual(spy.mock.calls[1][0].previous);
+    expect(spy.mock.calls[2][0].previous?.question).toBe(Q);
+  });
   it("starts afresh from the first screen, or where the server can't read follow-ups", async () => {
     const spy = vi.spyOn(api, "ask")
       .mockResolvedValueOnce(answeredMarkers as AskResponse)

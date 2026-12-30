@@ -257,8 +257,7 @@ class BedrockGenerator:
         blocks.append({"type": "text", "text": f"Question: {question}"})
         return blocks
 
-    def _reply(self, system: str, content: list[dict], max_tokens: int, whole: bool = False) -> str:
-        """The model's reply. With `whole`, a reply that was cut off counts as none."""
+    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
         body = {
             "anthropic_version": "bedrock-2023-05-31",
             "max_tokens": max_tokens,
@@ -267,15 +266,13 @@ class BedrockGenerator:
         }
         resp = self._client.invoke_model(modelId=self._model_id, body=json.dumps(body))
         payload = json.loads(resp["body"].read())
-        if whole and payload.get("stop_reason") == "max_tokens":
-            return ""
         return "".join(b.get("text", "") for b in payload.get("content", [])).strip()
 
     def follow_up(self, question: str, previous: Previous) -> str | None:
         """A follow-up written out as a full question, or None if it stands on its own."""
         text = follow_up_request(question, previous.question, previous.answer)
         content = [{"type": "text", "text": text}]
-        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_FOLLOW_UP_TOKENS, whole=True))
+        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_FOLLOW_UP_TOKENS))
 
     def split(self, question: str) -> list[str]:
         """The parts of a question that asks about several things, else []."""

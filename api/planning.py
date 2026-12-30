@@ -62,27 +62,25 @@ FOLLOW_UP_PROMPT = (
     "question and now asks another. Never answer either question.\n"
     "If the new question can be understood fully without the earlier one, reply with only the "
     "word NEW, even if both are about the same subject.\n"
-    "Otherwise it is a follow-up. Reply with one line that starts with QUESTION: and writes it "
-    "out in full, so that someone who has not seen the earlier question or answer would "
+    "Otherwise it is a follow-up. Reply with only the question written out in full, between "
+    "<question> and </question>, so that someone who has not seen the earlier question or answer would "
     "understand it. Replace words such as \"that\", \"it\" or \"the second one\" with what they "
     "stand for. Keep what the reader asks and add nothing else: no findings, no numbers from "
     "the answer and no opinion.\n\n"
     "Earlier question: How does drug A lower blood pressure?\n"
     "Earlier answer: Drug A blocks the angiotensin receptor, which relaxes the vessels.\n"
     "New question: Does that hold in older patients?\n"
-    "QUESTION: Does drug A lower blood pressure in older patients by blocking the angiotensin "
-    "receptor?\n\n"
+    "<question>Does drug A lower blood pressure in older patients by blocking the angiotensin "
+    "receptor?</question>\n\n"
     "Earlier question: How does drug A lower blood pressure?\n"
     "Earlier answer: Drug A blocks the angiotensin receptor, which relaxes the vessels.\n"
     "New question: Which gut bacteria are linked to asthma?\n"
     "NEW"
 )
 
-# The question may start on the next line and run over several. It ends at a line that ends
-# in a question mark, or at an empty line, so that a remark after it isn't taken in.
-_FOLLOW_UP = re.compile(
-    r"^\W*QUESTION:\s*(.+?)(?:(?<=\?)[\"'*]*[ \t]*$|\n[ \t]*\n|\Z)", re.IGNORECASE | re.MULTILINE | re.DOTALL
-)
+# Tags show where the question ends, whatever comes after it. A reply that was cut off has
+# no closing tag.
+_FOLLOW_UP = re.compile(r"<question>(.*?)</question>", re.IGNORECASE | re.DOTALL)
 _MARKER = re.compile(r"\[\d+\]")
 _PART_LINE = re.compile(r"^\W*PART:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
 # In capitals it also counts at the end of a sentence, and the query may be on the next line.
@@ -112,7 +110,7 @@ def read_follow_up(reply: str) -> str | None:
     found = _FOLLOW_UP.search(reply)
     # Not cut to a query's length: this becomes the question that is answered.
     question = " ".join(found[1].split()).strip("\"'* ") if found else ""
-    return question if len(question) >= 3 and question.upper() != "NEW" else None
+    return question if len(question) >= 3 and question.upper().strip(".") != "NEW" else None
 
 
 def read_parts(reply: str) -> list[str]:

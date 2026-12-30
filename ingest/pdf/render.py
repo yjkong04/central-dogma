@@ -6,12 +6,14 @@ rendering is not gated behind the slow marker.
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from PIL import Image
 
-from .types import Page, PdfIngestError, TextBlock
+from .types import SOFT_HYPHEN, Page, PdfIngestError, TextBlock
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +21,10 @@ logger = logging.getLogger(__name__)
 # page can try to allocate an enormous bitmap (OOM / DoS). ~40 MP is well
 # above any normal document page at typical ingestion DPI.
 MAX_RENDER_PX = 40_000_000  # ~40 MP cap per rendered page
+
+# pdfium's stand-ins for a hyphen that only breaks a word across lines.
+_LINE_BREAK_HYPHENS = {0x02, 0xAD, 0xFFFE}
+_EXPONENT_CHARS = set("0123456789-+\u2212\u2013")
 
 
 class RenderError(PdfIngestError):
@@ -77,24 +83,58 @@ def _rasterize_page(page: "pdfium.PdfPage", index: int, dpi: int) -> Image.Image
 
 
 def _native_text(page: "pdfium.PdfPage", scale: float, page_index: int) -> list[TextBlock]:
-    """Word-ish text blocks from the embedded text layer; [] if none."""
+    """Words from the embedded text layer; [] if none.
+
+    Built from characters, not pdfium's text rects: a rect ends wherever the
+    font or kerning changes, which cuts words apart ("RESEA RCH").
+    """
     tp = page.get_textpage()
+    height = page.get_height()
     blocks: list[TextBlock] = []
+    chars: list[tuple[str, tuple[float, float, float, float]]] = []
+
+    def flush(suffix: str = "") -> None:
+        if not chars:
+            return
+        x0, y0 = min(b[0] for _, b in chars), min(b[1] for _, b in chars)
+        x1, y1 = max(b[2] for _, b in chars), max(b[3] for _, b in chars)
+        # to top-left pixel space
+        bbox = (x0 * scale, (height - y1) * scale, x1 * scale, (height - y0) * scale)
+        blocks.append(TextBlock(text=_word_text(chars) + suffix, bbox=bbox, page=page_index))
+        chars.clear()
+
     try:
-        n = tp.count_rects()
-        for r in range(n):
-            # get_rect returns (left, bottom, right, top) in PDF points
-            x0, y0, x1, y1 = tp.get_rect(r)
-            text = tp.get_text_bounded(x0, y0, x1, y1).strip()
-            if not text:
-                continue
-            ph = page.get_height()
-            # to top-left pixel space
-            bbox = (x0 * scale, (ph - y1) * scale, x1 * scale, (ph - y0) * scale)
-            blocks.append(TextBlock(text=text, bbox=bbox, page=page_index))
+        for i in range(tp.count_chars()):
+            code = pdfium_c.FPDFText_GetUnicode(tp, i)
+            if code in _LINE_BREAK_HYPHENS:
+                flush(SOFT_HYPHEN)
+            elif code < 0x20 or chr(code).isspace():
+                flush()
+            elif not 0xD800 <= code <= 0xDFFF:
+                chars.append((chr(code), tp.get_charbox(i)))
+        flush()
     except pdfium.PdfiumError:
         # No usable text layer on this page: fall back to OCR upstream.
         return []
     finally:
         tp.close()
     return blocks
+
+
+def _word_text(chars) -> str:
+    """Join a word's characters, writing a raised power of ten as 10^13.
+
+    Without the caret it reads as 1013, a different number.
+    """
+    out = ""
+    base = None  # box of the zero in "10" while its exponent is being read
+    for ch, box in chars:
+        raised = base is not None and box[3] > base[3] and (
+            (box[1] + box[3]) / 2 > base[1] + 0.6 * (base[3] - base[1]))
+        if raised and ch in _EXPONENT_CHARS:
+            if out.endswith("10") and not out.endswith("^10"):
+                out += "^"
+        else:
+            base = box if ch == "0" and re.search(r"(?<!\d)1$", out) else None
+        out += ch
+    return out

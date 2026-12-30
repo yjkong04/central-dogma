@@ -42,3 +42,13 @@ def test_unsupported_question_refuses():
 def test_question_too_short_is_rejected():
     r = client.post("/ask", json={"question": "hi"})
     assert r.status_code == 422
+
+
+def test_monthly_question_cap_refuses_before_answering(monkeypatch):
+    import api.main as main
+
+    monkeypatch.setattr(main.status_store, "reserve_monthly", lambda *a, **k: False)
+    monkeypatch.setattr(main, "answer_question", lambda *a: 1 / 0)
+    r = client.post("/ask", json={"question": "What is attention?"})
+    assert r.status_code == 429
+    assert "question limit for the month" in r.json()["detail"]

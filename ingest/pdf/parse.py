@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ingest.pmc import ParsedPaper
 
-from .assemble import assemble
+from .assemble import assemble, guess_title
 from .caption import CaptionTextUnderstander
 from .ocr import text_for_page
 from .render import render_pdf
@@ -31,7 +31,7 @@ def parse_pdf(path, *, ocr: Ocr | None = None, layout: LayoutDetector | None = N
     pages = render_pdf(p, dpi=dpi, max_pages=max_pages)
     text_by_page = {pg.index: _ocr_page(pg, ocr) for pg in pages}
     regions_by_page = {pg.index: _detect_layout(pg, layout) for pg in pages}
-    title = _guess_title(text_by_page)
+    title = guess_title(regions_by_page.get(0) or [], text_by_page.get(0) or [])
     return assemble(_paper_id(p), title, pages, text_by_page, regions_by_page, understander)
 
 
@@ -52,7 +52,3 @@ def _detect_layout(page, layout: LayoutDetector):
     except Exception as e:  # layout backends raise assorted errors on bad pages
         raise PdfIngestError(f"layout detection failed on page {page.index}: {e}") from e
 
-
-def _guess_title(text_by_page) -> str | None:
-    first = text_by_page.get(0) or []
-    return first[0].text.strip() if first else None

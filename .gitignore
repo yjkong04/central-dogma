@@ -15,6 +15,7 @@ venv/
 
 # Data / corpus (large; not committed)
 data/
+models/
 *.pdf
 !tests/fixtures/pdf/*.pdf
 *.tar.gz

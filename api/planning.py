@@ -105,8 +105,9 @@ def follow_up_request(question: str, earlier_question: str, earlier_answer: str)
 
 def read_follow_up(reply: str) -> str | None:
     """The follow-up as a full question, or None when the question stands on its own."""
-    questions = _queries(_FOLLOW_UP_LINE.findall(reply), 1)
-    return questions[0] if questions else None
+    # Not cut to a query's length: this becomes the question that is answered.
+    questions = (line.strip("\"'* \t") for line in _FOLLOW_UP_LINE.findall(reply))
+    return next((q for q in questions if len(q) >= 3), None)
 
 
 def read_parts(reply: str) -> list[str]:

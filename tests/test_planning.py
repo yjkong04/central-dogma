@@ -195,6 +195,11 @@ def test_a_follow_up_is_read_only_from_its_marked_line():
     assert read_follow_up("I can't tell what this refers to.") is None
 
 
+def test_a_long_follow_up_keeps_its_end():
+    question = "Does A " + "work in older patients and " * 40 + "harm the liver?"
+    assert read_follow_up(f"QUESTION: {question}") == question
+
+
 def test_the_earlier_answer_is_sent_without_its_citation_numbers():
     text = follow_up_request("and in mice?", "Does A work?", "Yes [1][2].")
     assert text == "Earlier question: Does A work?\nEarlier answer: Yes .\nNew question: and in mice?"

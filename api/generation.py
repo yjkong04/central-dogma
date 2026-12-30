@@ -64,6 +64,7 @@ class Generator(Protocol):
 
 _MAX_ANSWER_TOKENS = 1024
 _MAX_SPLIT_TOKENS = 200
+_MAX_FOLLOW_UP_TOKENS = 1024  # room for a long question written out in full
 
 # At the start or end of the reply, or on a line of its own.
 _NO_ANSWER = re.compile(
@@ -271,7 +272,7 @@ class BedrockGenerator:
         """A follow-up written out as a full question, or None if it stands on its own."""
         text = follow_up_request(question, previous.question, previous.answer)
         content = [{"type": "text", "text": text}]
-        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_SPLIT_TOKENS))
+        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_FOLLOW_UP_TOKENS))
 
     def split(self, question: str) -> list[str]:
         """The parts of a question that asks about several things, else []."""

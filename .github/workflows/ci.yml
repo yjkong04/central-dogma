@@ -56,7 +56,7 @@ jobs:
     name: dispatcher build
     runs-on: ubuntu-latest
     env:
-      AWS_DEFAULT_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-2
       SAM_CLI_TELEMETRY: "0"
 
     steps:

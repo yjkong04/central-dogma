@@ -132,7 +132,7 @@ def test_bedrock_splits_and_offers_the_search_only_when_allowed(monkeypatch):
             return {"body": type("B", (), {"read": lambda self: reply})()}
 
     monkeypatch.setattr(gen, "_boto3_client", lambda region: Client())
-    g = gen.BedrockGenerator("m", "us-east-1")
+    g = gen.BedrockGenerator("m", "us-east-2")
     assert g.split("abc and def?") == ["a b c", "d e f"]
     g.generate("q", [], may_search=True)
     g.generate("q", [])
@@ -277,6 +277,6 @@ def test_bedrock_writes_a_follow_up_out_in_full(monkeypatch):
             return {"body": type("B", (), {"read": lambda self: reply.encode()})()}
 
     monkeypatch.setattr(gen, "_boto3_client", lambda region: _Claude())
-    g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")
+    g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-2")
     assert g.follow_up("and in mice?", PREVIOUS) == "Does A work in mice?"
     assert "New question: and in mice?" in sent[0]["messages"][0]["content"][0]["text"]

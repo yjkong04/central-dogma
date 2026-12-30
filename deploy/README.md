@@ -25,10 +25,10 @@ aws sts get-caller-identity
 ## 2. Enable Bedrock model access
 
 The demo calls **Anthropic Claude Haiku 4.5** (generation) and **Amazon
-Titan Text Embeddings v2** (embeddings), both in **us-east-1**. Bedrock
+Titan Text Embeddings v2** (embeddings), both in **us-east-2**. Bedrock
 model access is opt-in per account/region and is not enabled by default.
 
-In the console: **Bedrock → Model access** (us-east-1) → request/enable
+In the console: **Bedrock → Model access** (us-east-2) → request/enable
 access to:
 
 - `anthropic.claude-haiku-4-5-20251001-v1:0`
@@ -76,7 +76,7 @@ sam deploy --guided
 ```
 
 `sam deploy --guided` walks you through stack name, region (use
-**us-east-1** to match the Bedrock model access from step 2), and confirms
+**us-east-2** to match the Bedrock model access from step 2), and confirms
 the IAM capabilities the template needs (it creates an execution role for
 the Lambda). It saves your answers to `deploy/samconfig.toml` for repeat
 deploys (`sam deploy` without `--guided` after the first run).

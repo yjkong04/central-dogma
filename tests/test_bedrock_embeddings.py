@@ -15,7 +15,7 @@ class _FakeBedrock:
 def test_bedrock_embedder_calls_titan_and_normalizes(monkeypatch):
     fake = _FakeBedrock([3.0, 0.0, 4.0, 0.0])  # norm 5
     monkeypatch.setattr(emb, "_boto3_client", lambda region: fake)
-    e = emb.BedrockEmbedder("amazon.titan-embed-text-v2:0", "us-east-1", dim=4)
+    e = emb.BedrockEmbedder("amazon.titan-embed-text-v2:0", "us-east-2", dim=4)
     out = e.embed(["hello"])
     assert out.shape == (1, 4)
     np.testing.assert_allclose(np.linalg.norm(out[0]), 1.0, atol=1e-6)

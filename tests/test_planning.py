@@ -189,15 +189,26 @@ class _FollowUps(_Planner):
         return super().generate(question, citations, may_search)
 
 
-def test_a_follow_up_is_read_only_from_its_marked_line():
-    assert read_follow_up("QUESTION: Does A work in mice?") == "Does A work in mice?"
-    assert read_follow_up("NEW") is None
-    assert read_follow_up("I can't tell what this refers to.") is None
+@pytest.mark.parametrize("reply", [
+    "<question>Does A work in mice?</question>",
+    "<question>\nDoes A work\nin mice?\n</question>",
+    'Here it is:\r\n**<question>"Does A work in mice?"</question>**\r\nI replaced "that" with A.',
+])
+def test_a_follow_up_is_read_from_its_tags_without_remarks(reply):
+    assert read_follow_up(reply) == "Does A work in mice?"
+
+
+@pytest.mark.parametrize("reply", [
+    "NEW", "I can't tell what this refers to.", "", "<question></question>", "<question>NEW.</question>",
+    "<question>Does A work in",  # cut off
+])
+def test_a_question_is_taken_as_it_stands_without_a_whole_rewrite(reply):
+    assert read_follow_up(reply) is None
 
 
 def test_a_long_follow_up_keeps_its_end():
     question = "Does A " + "work in older patients and " * 40 + "harm the liver?"
-    assert read_follow_up(f"QUESTION: {question}") == question
+    assert read_follow_up(f"<question>{question}</question>") == question
 
 
 def test_the_earlier_answer_is_sent_without_its_citation_numbers():
@@ -262,7 +273,7 @@ def test_bedrock_writes_a_follow_up_out_in_full(monkeypatch):
     class _Claude:
         def invoke_model(self, modelId, body):
             sent.append(json.loads(body))
-            reply = json.dumps({"content": [{"type": "text", "text": "QUESTION: Does A work in mice?"}]})
+            reply = json.dumps({"content": [{"type": "text", "text": "<question>Does A work in mice?</question>"}]})
             return {"body": type("B", (), {"read": lambda self: reply.encode()})()}
 
     monkeypatch.setattr(gen, "_boto3_client", lambda region: _Claude())

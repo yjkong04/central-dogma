@@ -41,10 +41,12 @@ interface Entry {
 }
 
 // What a question asked under this one can refer to. An answer about one paper lends its
-// wording but not that paper, unless the next question is about the same one.
-function asPrevious({ response, scope }: Entry, nextScope: BatchPaper | null): Previous | undefined {
-  if (!response?.question) return undefined;
+// wording but not that paper, unless the next question is about the same one. A question
+// that failed passes on what it could refer to itself.
+function asPrevious({ response, scope, previous }: Entry, nextScope: BatchPaper | null): Previous | undefined {
   const sameScope = scope?.paper_id === nextScope?.paper_id;
+  if (!response) return previous && { ...previous, paper_ids: sameScope ? previous.paper_ids : [] };
+  if (!response.question) return undefined;
   return {
     question: response.question,
     answer: response.status === "answered" ? response.answer : "",
@@ -233,7 +235,7 @@ export default function Page() {
                 onChange={setDraft}
                 onAsk={run}
                 disabled={loading}
-                placeholder={entry.response?.question ? "Ask a follow-up or a new question" : "Ask another question"}
+                placeholder={asPrevious(entry, scope) ? "Ask a follow-up or a new question" : "Ask another question"}
                 {...scopeProps}
               />
               <p className={styles.caveat}>

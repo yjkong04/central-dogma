@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
 
     # AWS live demo (Bedrock via IAM; no keys). See docs/superpowers/specs/2026-09-05-live-demo-aws-design.md
-    aws_region: str = "us-east-1"
+    aws_region: str = "us-east-2"
     bedrock_generation_model: str = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
     bedrock_embedding_model: str = "amazon.titan-embed-text-v2:0"
     demo_corpus_path: str = "api/data/demo_corpus.json"

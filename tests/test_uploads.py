@@ -49,6 +49,10 @@ def test_create_batch_pdf_uses_pdf_extension_and_pdf_limit(wired):
 
 
 def test_upload_link_goes_straight_to_the_buckets_region(wired, monkeypatch):
+    import truststore
+
+    # A corpus test leaves this on, and a boto3 client made after it can crash.
+    truststore.extract_from_ssl()
     monkeypatch.undo()  # the real client; signing a link sends nothing
     monkeypatch.setattr(up, "_s3_client", None)
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "x")

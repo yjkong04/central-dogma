@@ -37,11 +37,20 @@ class Citation(BaseModel):
     score: float = Field(..., description="Retrieval relevance score for this source")
 
 
+class Previous(BaseModel):
+    """The question before this one, so that a follow-up can refer to it."""
+
+    question: str = Field(..., description="That question, as `question` in its response")
+    answer: str = Field("", description="Its answer; empty when it was refused")
+    paper_ids: list[str] = Field(default_factory=list, max_length=60, description="Papers its answer cited")
+
+
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=3, description="Natural-language question over the corpus")
     top_k_text: int = Field(24, ge=0, le=40, description="Most passages to answer from")
     top_k_figures: int = Field(2, ge=0, le=10, description="Most figures to answer from")
     paper_id: str | None = Field(default=None, description="Restrict retrieval to one paper (optional)")
+    previous: Previous | None = Field(None, description="Set when this may be a follow-up")
 
 
 class AskResponse(BaseModel):
@@ -57,6 +66,11 @@ class AskResponse(BaseModel):
     confidence: float | None = None
     # Distinct sections the answer draws on — a multi-hop coverage signal.
     sections_covered: int = 0
+    # The question that was answered. A follow-up is written out in full here, so readers
+    # can see how it was understood. None where the generator can't read follow-ups.
+    question: str | None = None
+    # How many papers were searched; None for a question about one paper, or if unknown.
+    papers_searched: int | None = None
 
 
 class UploadLimits(BaseModel):

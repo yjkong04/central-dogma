@@ -104,10 +104,17 @@ to assume the papers are comparable, and to say when a conclusion that connects 
 is its own inference. In the response, `[n]` in `answer` is the nth entry of
 `citations`, which lists only the sources the answer cites (none, if it cites none).
 
-With the Claude generator (`bedrock`), a question that asks about several things is also
+With the Claude or Gemini generator (`bedrock`, `gemini`), a question that asks about several things is also
 searched part by part, so that one part can't crowd out the others. If its answer
-has to say that something isn't covered, Claude may ask for one more search and then answer
+has to say that something isn't covered, the model may ask for one more search and then answer
 again. That second answer roughly doubles the cost of the question. `CENTRALDOGMA_SEARCH_BY_PARTS=false` turns both off.
+
+Both can also read follow-ups. Send the question before as `previous`
+(`{"question": ..., "answer": ..., "paper_ids": [...]}`, where `question` is the one in its
+response and `paper_ids` are the papers it cited), and "Does that hold in mice?" is
+written out as a full question, then searched in every paper and again in the earlier
+ones. The response's `question` shows how it was read. The earlier answer is never used as
+a source. `papers_searched` is the number of papers looked through.
 
 ### Web viewer (Next.js)
 

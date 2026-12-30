@@ -86,3 +86,9 @@ def test_search_figures_maps_figure_rows():
     assert hits[0].record.figure_label == "Figure 1"
     assert hits[0].record.image_uri == "http://x/y.webp"
     assert "figures" in fake.calls[0]["sql"]
+
+
+def test_paper_count_leaves_out_uploads():
+    fake = FakeRds([{"n": 18}])
+    assert _store(fake).paper_count() == 18
+    assert "NOT LIKE" in fake.calls[0]["sql"]

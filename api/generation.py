@@ -22,12 +22,15 @@ import base64
 import io
 import json
 import re
+import urllib.error
 import urllib.request
 from typing import Protocol
 
 from .citing import SOURCE_MARKER, without_markers
-from .planning import SEARCH_AGAIN, SPLIT_PROMPT, read_parts
-from .schemas import Citation, Modality
+from .planning import (
+    FOLLOW_UP_PROMPT, SEARCH_AGAIN, SPLIT_PROMPT, follow_up_request, read_follow_up, read_parts,
+)
+from .schemas import Citation, Modality, Previous
 
 _USER_AGENT = "central-dogma/0.1"
 
@@ -54,14 +57,15 @@ _SYSTEM = (
 
 
 class Generator(Protocol):
-    """Writes the answer. One that can also plan searches has a `split` method, and its
-    `generate` takes `may_search` (see api/planning.py and BedrockGenerator)."""
+    """Writes the answer. One that can also plan searches has `split` and `follow_up`
+    methods, and its `generate` takes `may_search` (see api/planning.py and BedrockGenerator)."""
 
     def generate(self, question: str, citations: list[Citation]) -> str: ...
 
 
 _MAX_ANSWER_TOKENS = 1024
 _MAX_SPLIT_TOKENS = 200
+_MAX_FOLLOW_UP_TOKENS = 1024  # room for a long question written out in full
 
 # At the start or end of the reply, or on a line of its own.
 _NO_ANSWER = re.compile(
@@ -221,15 +225,18 @@ class QwenVisionGenerator:
         return _or_refusal(answer)
 
 
-class BedrockGenerator:
-    """Amazon Bedrock Claude (vision). Auth via the Lambda IAM role (no key).
-    Reasons over retrieved passages + figure images, emits inline [S1]
-    citations, and returns '' on NO_ANSWER (refusal)."""
+class HostedGenerator:
+    """A hosted model that can plan searches as well as answer.
 
-    def __init__(self, model_id: str, region: str, max_tokens: int = _MAX_ANSWER_TOKENS) -> None:
-        self._model_id = model_id
-        self._max_tokens = max_tokens
-        self._client = _boto3_client(region)
+    Reasons over retrieved passages + figure images, emits inline [S1] citations, and
+    returns '' on NO_ANSWER (refusal). A subclass only says how to call its model.
+    """
+
+    _max_tokens = _MAX_ANSWER_TOKENS
+
+    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
+        """The model's text for one turn. `content` holds Anthropic-style blocks."""
+        raise NotImplementedError
 
     def _content(self, question: str, citations: list[Citation]) -> list[dict]:
         text, figures = _split(citations)
@@ -254,16 +261,11 @@ class BedrockGenerator:
         blocks.append({"type": "text", "text": f"Question: {question}"})
         return blocks
 
-    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
-        body = {
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": max_tokens,
-            "system": system,
-            "messages": [{"role": "user", "content": content}],
-        }
-        resp = self._client.invoke_model(modelId=self._model_id, body=json.dumps(body))
-        payload = json.loads(resp["body"].read())
-        return "".join(b.get("text", "") for b in payload.get("content", [])).strip()
+    def follow_up(self, question: str, previous: Previous) -> str | None:
+        """A follow-up written out as a full question, or None if it stands on its own."""
+        text = follow_up_request(question, previous.question, previous.answer)
+        content = [{"type": "text", "text": text}]
+        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_FOLLOW_UP_TOKENS))
 
     def split(self, question: str) -> list[str]:
         """The parts of a question that asks about several things, else []."""
@@ -277,6 +279,82 @@ class BedrockGenerator:
         return _or_refusal(answer)
 
 
+class BedrockGenerator(HostedGenerator):
+    """Amazon Bedrock Claude (vision). Auth via the Lambda IAM role (no key)."""
+
+    def __init__(self, model_id: str, region: str, max_tokens: int = _MAX_ANSWER_TOKENS) -> None:
+        self._model_id = model_id
+        self._max_tokens = max_tokens
+        self._client = _boto3_client(region)
+
+    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
+        body = {
+            "anthropic_version": "bedrock-2023-05-31",
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": content}],
+        }
+        resp = self._client.invoke_model(modelId=self._model_id, body=json.dumps(body))
+        payload = json.loads(resp["body"].read())
+        return "".join(b.get("text", "") for b in payload.get("content", [])).strip()
+
+
+class GeneratorBusy(Exception):
+    """The model's quota is used up for now."""
+
+
+class GeneratorUnavailable(Exception):
+    """The model couldn't be reached, or failed."""
+
+
+_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+class GeminiGenerator(HostedGenerator):
+    """Google Gemini, for the free deployment (deploy/vercel.md).
+
+    On a key without billing, Google refuses calls over the free quota instead of
+    charging for them, and may use what it is sent to improve its products.
+    """
+
+    def __init__(self, model_id: str, api_key: str) -> None:
+        if not api_key:
+            raise ValueError("generator=gemini needs CENTRALDOGMA_GEMINI_API_KEY")
+        self._url = _GEMINI_URL.format(model=model_id)
+        self._key = api_key
+
+    def _reply(self, system: str, content: list[dict], max_tokens: int) -> str:
+        parts = [
+            {"text": block["text"]} if block["type"] == "text" else
+            {"inlineData": {"mimeType": block["source"]["media_type"], "data": block["source"]["data"]}}
+            for block in content
+        ]
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": parts}],
+            # Thinking counts towards the output limit, so keep it to the minimum.
+            "generationConfig": {"maxOutputTokens": max_tokens,
+                                 "thinkingConfig": {"thinkingLevel": "minimal"}},
+        }
+        # The key goes in a header: a URL can end up in logs and error messages.
+        req = urllib.request.Request(self._url, data=json.dumps(body).encode(), headers={
+            "Content-Type": "application/json", "x-goog-api-key": self._key,
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                payload = json.loads(resp.read())
+        except urllib.error.HTTPError as err:
+            if err.code == 429:
+                raise GeneratorBusy from err
+            raise GeneratorUnavailable(f"Gemini answered {err.code}") from err
+        except OSError as err:  # no connection, or no reply in time
+            raise GeneratorUnavailable("Gemini could not be reached") from err
+        # No candidates, or one without content, means Gemini declined to reply.
+        candidate = (payload.get("candidates") or [{}])[0]
+        found = candidate.get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in found if not p.get("thought")).strip()
+
+
 def build_generator(kind: str, model_name: str) -> Generator:
     if kind == "extractive":
         return ExtractiveGenerator()
@@ -285,4 +363,7 @@ def build_generator(kind: str, model_name: str) -> Generator:
     if kind == "bedrock":
         from .config import get_settings
         return BedrockGenerator(model_name, get_settings().aws_region)
+    if kind == "gemini":
+        from .config import get_settings
+        return GeminiGenerator(model_name, get_settings().gemini_api_key)
     raise ValueError(f"unknown generator kind: {kind!r}")

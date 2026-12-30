@@ -13,7 +13,8 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U centraldogma"]
+      # Over TCP: while the schema is loading, Postgres only answers on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U centraldogma"]
       interval: 5s
       timeout: 3s
       retries: 5

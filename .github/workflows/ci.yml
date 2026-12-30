@@ -30,18 +30,50 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      # Base + dev deps only. The ML extras (torch/transformers) and a real DB are
-      # not needed: tests run on the hashing embedder + extractive generator, and
-      # the pgvector tests self-skip unless CENTRALDOGMA_TEST_DB is set.
+      # Base + dev deps only. The ML extras (torch/transformers) are not needed:
+      # tests run on the hashing embedder + extractive generator.
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      # The same Postgres + pgvector and schema as local development.
+      - name: Start Postgres
+        run: docker compose up -d --wait db
+
+      # CENTRALDOGMA_TEST_DB turns on tests/test_pgvector.py. With it set, a
+      # database that can't be reached fails the run instead of skipping.
       - name: Run tests
         env:
           CENTRALDOGMA_EMBEDDER: hashing
+          CENTRALDOGMA_TEST_DB: "1"
         run: python -m pytest -q
+
+  # Builds the upload dispatcher as a deploy would, then loads it from the build
+  # alone, so a missing top-level import fails here. Imports inside functions
+  # aren't checked. It doesn't contact AWS.
+  dispatcher:
+    name: dispatcher build
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      SAM_CLI_TELEMETRY: "0"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Build
+        working-directory: deploy
+        run: sam build DispatcherFunction
+
+      - name: Load the handler
+        working-directory: deploy/.aws-sam/build/DispatcherFunction
+        run: python -c "from worker.dispatcher import handler"
 
   # Runs only on main, and only after every test job above has passed.
   publish:

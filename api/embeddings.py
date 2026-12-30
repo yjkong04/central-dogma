@@ -88,6 +88,44 @@ class SentenceTransformerEmbedder:
         return vecs.astype(np.float32)
 
 
+class OnnxEmbedder:
+    """The production model without torch: an ONNX export run by onnxruntime.
+
+    `model_dir` holds model.onnx and tokenizer.json (scripts/build_free_demo.py fetches
+    them). Small enough for a serverless function. The pooling is bge's: first token.
+    """
+
+    def __init__(self, model_dir: str) -> None:
+        # Imported here: only the free deployment installs these.
+        import onnxruntime
+        from tokenizers import Padding, Tokenizer, Truncation
+
+        tokenizer = Tokenizer.from_file(f"{model_dir}/tokenizer.json")
+        tokenizer.truncation = Truncation(max_length=512)
+        tokenizer.padding = Padding()  # bge's padding token has id 0, the default
+        self._tokenizer = tokenizer.compile()
+        self._session = onnxruntime.InferenceSession(
+            f"{model_dir}/model.onnx", providers=["CPUExecutionProvider"]
+        )
+        self._dim = self._session.get_outputs()[0].shape[-1]
+
+    @property
+    def dim(self) -> int:
+        return self._dim
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        out = np.zeros((len(texts), self._dim), dtype=np.float32)
+        for start in range(0, len(texts), 16):
+            batch = self._tokenizer.encode_batch(texts[start:start + 16])
+            hidden = self._session.run(None, {
+                "input_ids": np.array([e.ids for e in batch], dtype=np.int64),
+                "attention_mask": np.array([e.attention_mask for e in batch], dtype=np.int64),
+                "token_type_ids": np.array([e.type_ids for e in batch], dtype=np.int64),
+            })[0]
+            out[start:start + len(batch)] = hidden[:, 0]
+        return _l2_normalize(out)
+
+
 class BedrockEmbedder:
     """Amazon Bedrock Titan Text Embeddings v2. Torch-free; auth via the
     Lambda IAM role (no API key). Returns unit-normalized vectors."""
@@ -119,6 +157,8 @@ def build_embedder(kind: str, model_name: str, dim: int) -> Embedder:
         return HashingEmbedder(dim=dim)
     if kind == "sentence-transformer":
         return SentenceTransformerEmbedder(model_name=model_name)
+    if kind == "onnx":
+        return OnnxEmbedder(model_name)
     if kind == "bedrock":
         from .config import get_settings
         return BedrockEmbedder(model_name, get_settings().aws_region, dim=dim)

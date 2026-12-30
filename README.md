@@ -8,7 +8,7 @@
 
 **[Try it live](https://d3kt4p4m7xhc46.cloudfront.net)** — ask a question over ~20 real PubMed Central papers and watch each claim highlight the passage or figure it came from. Runs entirely on AWS (Lambda + Bedrock, static frontend on S3/CloudFront); the first request may take a second or two (cold start).
 
-<!-- Live demo screenshot to be added: docs/live-demo.png -->
+![Central Dogma live demo showing a cited m6A biology answer and sources](docs/live-demo.png)
 
 **A multimodal retrieval-augmented generation system that answers questions over scientific papers by reasoning across both text and figures — grounding every claim in a cited passage or figure. Combines vision-language reasoning (a local Qwen2.5-VL model, behind a swappable generator interface), hybrid dense retrieval over two modalities, multi-hop context assembly, and citation-level hallucination evaluation.**
 

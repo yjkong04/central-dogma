@@ -6,6 +6,10 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 .agents/hooks/ci-before-push.py"
+          },
+          {
+            "type": "command",
             "command": "if grep -qE 'sam deploy|fly deploy|git push[^\"]*--force|rm -rf' ; then echo '[Guardrail] Deploy or destructive command detected in this Bash call - double-check intent before approving.' >&2; fi; exit 0"
           }
         ]

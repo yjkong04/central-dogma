@@ -45,11 +45,8 @@ def _build_store(backend: str) -> Store:
         from api.embeddings import build_embedder
 
         settings = get_settings()
-        model = (
-            settings.bedrock_embedding_model
-            if settings.embedder == "bedrock"
-            else settings.embedding_model
-        )
+        models = {"bedrock": settings.bedrock_embedding_model, "onnx": settings.onnx_model_dir}
+        model = models.get(settings.embedder, settings.embedding_model)
         embedder = build_embedder(settings.embedder, model, settings.embedding_dim)
         if backend == "file":
             return FileVectorStore.from_file(settings.demo_corpus_path, embedder)

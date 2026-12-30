@@ -1,0 +1,17 @@
+# Only the free deployment on Vercel reads this (deploy/vercel.md). Everything else
+# installs from the requirements files, which stay the one place for versions.
+[project]
+name = "central-dogma"
+version = "0.1.0"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt", "requirements-vercel.txt"] }

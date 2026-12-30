@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # scores that `python -m evaluation` reports for that embedding model.
     min_relevance_score: float = 0.0
 
+    # Free deployment (deploy/vercel.md): embedder "onnx" and generator "gemini".
+    onnx_model_dir: str = "api/data/bge-small"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_api_key: str = ""
+
     # AWS live demo (Bedrock via IAM; no keys). See docs/superpowers/specs/2026-09-05-live-demo-aws-design.md
     aws_region: str = "us-east-1"
     bedrock_generation_model: str = "us.anthropic.claude-haiku-4-5-20251001-v1:0"

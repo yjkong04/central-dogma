@@ -73,15 +73,21 @@ def records_from_paper(paper, chunks) -> list[dict]:
     return out
 
 
-def build(pmcids: list[str], embedder, out_path: str) -> None:
+def load_from_ncbi(pmcid: str):
+    """One paper, with the public URL of each figure image where it can be found."""
+    paper = fetch_and_parse(pmcid)
+    try:
+        attach_figure_image_urls(paper)
+    except Exception as e:
+        print(f"  {pmcid}: figure images unresolved ({type(e).__name__})")
+    return paper
+
+
+def build(pmcids: list[str], embedder, out_path: str, load=load_from_ncbi) -> None:
     enable_os_trust_store()
     records: list[dict] = []
     for pmcid in pmcids:
-        paper = fetch_and_parse(pmcid)
-        try:
-            attach_figure_image_urls(paper)
-        except Exception as e:
-            print(f"  {pmcid}: figure images unresolved ({type(e).__name__})")
+        paper = load(pmcid)
         recs = records_from_paper(paper, chunk_paper(paper))
         vecs = embedder.embed([r["text"] for r in recs]) if recs else []
         for r, v in zip(recs, vecs):

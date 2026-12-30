@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from botocore.exceptions import ClientError
 
 from .config import get_settings
-from .generation import Generator, build_generator
+from .generation import Generator, GeneratorBusy, GeneratorUnavailable, build_generator
 from .pipeline import answer_question
 from .ratelimit import DailyCapMiddleware
 from .schemas import (
@@ -57,6 +57,20 @@ async def _batch_not_found_handler(request, exc):
     return JSONResponse(status_code=404, content={"detail": f"batch {exc} not found"})
 
 
+@app.exception_handler(GeneratorBusy)
+async def _generator_busy_handler(request, exc):
+    # The free quota has a limit per minute and one per day, and the reply doesn't say which.
+    return JSONResponse(status_code=429, content={
+        "detail": "This site has reached its limit for free answers. Try again in a minute, or tomorrow."})
+
+
+@app.exception_handler(GeneratorUnavailable)
+async def _generator_unavailable_handler(request, exc):
+    # Logged because a wrong key looks the same to the reader as a passing fault.
+    logger.error("no answer from the model: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "the answer service is unavailable; retry shortly"})
+
+
 @app.exception_handler(ClientError)
 async def _aws_client_error_handler(request, exc):
     # App-wide: also covers /ask. A boto3 fault degrades to 503 (not 500);
@@ -69,12 +83,9 @@ def _build_embedder():
     from .embeddings import build_embedder
 
     settings = get_settings()
-    _emb_model = (
-        settings.bedrock_embedding_model
-        if settings.embedder == "bedrock"
-        else settings.embedding_model
-    )
-    return build_embedder(settings.embedder, _emb_model, settings.embedding_dim)
+    models = {"bedrock": settings.bedrock_embedding_model, "onnx": settings.onnx_model_dir}
+    model = models.get(settings.embedder, settings.embedding_model)
+    return build_embedder(settings.embedder, model, settings.embedding_dim)
 
 
 def _build_store() -> Store:
@@ -107,12 +118,8 @@ def _build_store() -> Store:
 def _build_generator() -> Generator:
     settings = get_settings()
     # Building qwen-vision loads the model once, at startup, so /ask stays warm.
-    model = (
-        settings.bedrock_generation_model
-        if settings.generator == "bedrock"
-        else settings.vision_model
-    )
-    return build_generator(settings.generator, model)
+    models = {"bedrock": settings.bedrock_generation_model, "gemini": settings.gemini_model}
+    return build_generator(settings.generator, models.get(settings.generator, settings.vision_model))
 
 
 # Built once for the process. The pgvector store holds the DB connection; the

@@ -13,6 +13,9 @@ import { StatusBanner } from "@/components/StatusBanner";
 import { UploadPanel } from "@/components/UploadPanel";
 import styles from "./page.module.css";
 
+// Shown under the question box. The free deployment uses it to say who sees the questions.
+const NOTICE = process.env.NEXT_PUBLIC_NOTICE;
+
 // Seeded questions targeting the deployed demo corpus (the curated ~18 PMC papers
 // in scripts/build_demo_corpus.py). Re-tune against the real answers after a deploy dry-run.
 const EXAMPLES = [
@@ -188,6 +191,7 @@ export default function Page() {
               placeholder={scope ? "Ask about this paper" : "Ask about the papers"}
               {...scopeProps}
             />
+            {NOTICE && <p className={styles.caveat}>{NOTICE}</p>}
             {!scope && (
               <>
                 <h2 className={styles.examplesTitle}>Example questions</h2>
@@ -238,6 +242,7 @@ export default function Page() {
               />
               <p className={styles.caveat}>
                 AI-written answers can be wrong. Check the source before relying on one.
+                {NOTICE && ` ${NOTICE}`}
               </p>
             </div>
           </div>

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "*": false
+    }
+  },
+  "services": {
+    "viewer": {
+      "root": "frontend/",
+      "framework": "nextjs",
+      "buildCommand": "NEXT_PUBLIC_NOTICE='Questions go to Google Gemini, and Google may review them. Leave out anything private.' npm run build"
+    },
+    "api": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "api.vercel:app",
+      "buildCommand": "python -m scripts.build_free_demo",
+      "functions": {
+        "api/vercel.py": {
+          "maxDuration": 120,
+          "excludeFiles": "{frontend,tests,evaluation,worker,deploy,docs,db,.github,.claude}/**"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "viewer"
+      }
+    }
+  ]
+}

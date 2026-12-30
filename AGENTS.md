@@ -6,7 +6,7 @@ Project-specific instructions for coding agents working in this repo.
 
 - Backend: Python 3.11/3.12 (`api/`, `worker/`, `ingest/`), pytest
 - Frontend: Next.js 16 + React 19 + TypeScript (`frontend/`)
-- Deploy: AWS SAM (`deploy/template.yaml` — Lambda + Bedrock + S3/CloudFront demo) and Fly.io (`fly.toml` — lightweight demo-store API, no external services)
+- Deploy: AWS SAM (`deploy/template.yaml` — Lambda + Bedrock + S3/CloudFront demo) and Fly.io (`fly.toml` — lightweight demo-store API, no external services) and Vercel (`vercel.json` — the free live site, see `deploy/vercel.md`)
 
 ## Commands
 
@@ -31,6 +31,7 @@ Project-specific instructions for coding agents working in this repo.
 - `requirements-ml.txt` and `requirements-ingest.txt` are optional extras, not part of default CI.
 - The AWS demo path (Lambda/Bedrock/S3/CloudFront, see `deploy/README.md`) is merged to `main` but not deployed — it needs the account owner's AWS credentials.
 - `fly.toml` deploys a separate, smaller demo-store API build that has no external services attached; don't confuse it with the AWS demo path above.
+- `vercel.json` + `pyproject.toml` are only for the free live site on Vercel. Once Yejin connects the repo there, every merge to `main` updates that site.
 - CI: `.github/workflows/ci.yml` runs the backend pytest matrix, and on `main` it then publishes the Docker image, only if the tests passed. `.github/workflows/frontend-ci.yml` runs frontend typecheck/lint/test/build. Both trigger on PRs to `main`.
 
 ## Shipping

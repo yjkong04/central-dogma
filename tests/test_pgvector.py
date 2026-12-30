@@ -85,3 +85,9 @@ def test_uploads_are_found_only_by_id(store_and_conn):
     for search in (store_and_conn.search_text, store_and_conn.search_figures):
         assert upload not in {h.record.paper_id for h in search(q, 5)}
         assert {h.record.paper_id for h in search(q, 5, [upload])} == {upload}
+
+
+def test_paper_count_leaves_out_uploads(store_and_conn):
+    counted = store_and_conn.paper_count()
+    everything = store_and_conn._conn.execute("SELECT count(*) FROM papers").fetchone()[0]
+    assert 1 <= counted < everything

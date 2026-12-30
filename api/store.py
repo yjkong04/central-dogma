@@ -46,6 +46,9 @@ class Store(Protocol):
                     paper_ids: list[str] | None = None) -> list[ScoredRecord]: ...
     def search_figures(self, query: str, k: int,
                        paper_ids: list[str] | None = None) -> list[ScoredRecord]: ...
+    def paper_count(self) -> int:
+        """How many papers a search that names none looks through."""
+        ...
     @property
     def name(self) -> str: ...
 
@@ -89,6 +92,9 @@ class DemoStore:
     def __post_init__(self) -> None:
         if not self.records:
             self.records = _demo_records()
+
+    def paper_count(self) -> int:
+        return len({r.paper_id for r in self.records})
 
     def _search(self, query: str, k: int, modality: Modality,
                 paper_ids: list[str] | None = None) -> list[ScoredRecord]:
@@ -138,6 +144,10 @@ class PgVectorStore:
 
     def _embed_query(self, query: str):
         return self._embedder.embed([query])[0]
+
+    def paper_count(self) -> int:
+        only, _, params = self._scope(None)
+        return self._conn.execute(f"SELECT count(*) FROM papers WHERE true {only}", params).fetchone()[0]
 
     @staticmethod
     def _scope(paper_ids: list[str] | None) -> tuple[str, str, list]:
@@ -274,6 +284,9 @@ class FileVectorStore:
                 f"corpus embedding dim {matrix.shape[1]} != embedder dim {embedder.dim}"
             )
         return cls(records, matrix, embedder)
+
+    def paper_count(self) -> int:
+        return len({r.paper_id for r in self._records})
 
     def _search(self, query: str, k: int, modality: Modality,
                 paper_ids: list[str] | None = None) -> list[ScoredRecord]:

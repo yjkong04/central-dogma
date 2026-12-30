@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ask } from "@/lib/api";
-import type { AskResponse, BatchPaper } from "@/lib/types";
+import type { AskResponse, BatchPaper, Previous } from "@/lib/types";
 import { useUploads } from "@/lib/useUploads";
 import { AskBar } from "@/components/AskBar";
 import { AnswerView } from "@/components/AnswerView";
@@ -36,6 +36,20 @@ interface Entry {
   sourceId: string | null;
   /** The uploaded paper the question was limited to. */
   scope: BatchPaper | null;
+  /** The question it was asked under, which it may be a follow-up to. */
+  previous: Previous | undefined;
+}
+
+// What a question asked under this one can refer to. An answer about one paper lends its
+// wording but not that paper, unless the next question is about the same one.
+function asPrevious({ response, scope }: Entry, nextScope: BatchPaper | null): Previous | undefined {
+  if (!response?.question) return undefined;
+  const sameScope = scope?.paper_id === nextScope?.paper_id;
+  return {
+    question: response.question,
+    answer: response.status === "answered" ? response.answer : "",
+    paper_ids: sameScope ? [...new Set(response.citations.map((c) => c.paper_id))] : [],
+  };
 }
 
 export default function Page() {
@@ -55,13 +69,21 @@ export default function Page() {
   const loading = entry !== null && !entry.response && !entry.error;
   const answered = entry?.response?.status === "answered" ? entry.response : null;
 
+  // A follow-up shows how it was read, so a misreading is easy to spot.
+  const understood = entry?.response?.question;
+  const understoodAs = understood && understood !== entry?.question ? understood : null;
+
   function update(id: number, change: Partial<Entry>) {
     setEntries((all) => all.map((e) => (e.id === id ? { ...e, ...change } : e)));
   }
 
-  async function load(id: number, question: string, paper: BatchPaper | null) {
+  async function load({ id, question, scope: paper, previous }: Entry) {
     try {
-      const response = await ask(paper ? { question, paper_id: paper.paper_id } : { question });
+      const response = await ask({
+        question,
+        ...(paper && { paper_id: paper.paper_id }),
+        ...(previous && { previous }),
+      });
       update(id, { response, error: null, sourceId: response.citations[0]?.source_id ?? null });
     } catch (e) {
       update(id, { error: e instanceof Error ? e.message : "Something went wrong. Try again." });
@@ -89,16 +111,17 @@ export default function Page() {
   }
 
   function run(question: string) {
-    const id = nextId.current++;
-    setEntries((all) => [{ id, question, response: null, error: null, sourceId: null, scope }, ...all]);
-    select(id, scope);
+    const previous = entry ? asPrevious(entry, scope) : undefined;
+    const next = { id: nextId.current++, question, response: null, error: null, sourceId: null, scope, previous };
+    setEntries((all) => [next, ...all]);
+    select(next.id, scope);
     setDraft("");
-    void load(id, question, scope);
+    void load(next);
   }
 
   function retry(e: Entry) {
     update(e.id, { error: null });
-    void load(e.id, e.question, e.scope);
+    void load(e);
   }
 
   function openSource(sourceId: string) {
@@ -186,6 +209,7 @@ export default function Page() {
               <h1 ref={answerRef} className={styles.question}>
                 {entry.question}
               </h1>
+              {understoodAs && <p className={styles.understood}>Understood as: {understoodAs}</p>}
               {loading && <LoadingState key={entry.id} />}
               <StatusBanner
                 response={entry.response}
@@ -197,6 +221,7 @@ export default function Page() {
                 <AnswerView
                   answer={answered.answer}
                   citations={answered.citations}
+                  papersSearched={answered.papers_searched}
                   activeSourceId={entry.sourceId}
                   onOpenSource={openSource}
                 />
@@ -208,7 +233,7 @@ export default function Page() {
                 onChange={setDraft}
                 onAsk={run}
                 disabled={loading}
-                placeholder="Ask another question"
+                placeholder={entry.response?.question ? "Ask a follow-up or a new question" : "Ask another question"}
                 {...scopeProps}
               />
               <p className={styles.caveat}>

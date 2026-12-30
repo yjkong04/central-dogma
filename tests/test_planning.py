@@ -8,8 +8,8 @@ import api.generation as gen
 import api.pipeline as pipeline_mod
 from api.config import Settings
 from api.pipeline import answer_question
-from api.planning import read_parts, read_searches, without_searches
-from api.schemas import AskRequest, Modality
+from api.planning import follow_up_request, read_follow_up, read_parts, read_searches, without_searches
+from api.schemas import AskRequest, Modality, Previous
 from api.store import DemoStore, Record
 from evaluation.harness import _Recorder
 
@@ -169,3 +169,103 @@ def test_evaluation_scores_the_answer_that_was_returned(second):
     assert _ask(recorder).answer == "Only A [1]."
     assert [c.paper_id for c in recorder.context] == ["A"]
     assert recorder.raw_answer.startswith("Only A")
+
+
+PREVIOUS = Previous(question="lactate macrophages?", answer="It does [1].", paper_ids=["B"])
+
+
+class _FollowUps(_Planner):
+    def __init__(self, full, **kwargs):
+        super().__init__(**kwargs)
+        self.full, self.questions = full, []
+
+    def follow_up(self, question, previous):
+        if isinstance(self.full, Exception):
+            raise self.full
+        return self.full
+
+    def generate(self, question, citations, may_search=False):
+        self.questions.append(question)
+        return super().generate(question, citations, may_search)
+
+
+def test_a_follow_up_is_read_only_from_its_marked_line():
+    assert read_follow_up("QUESTION: Does A work in mice?") == "Does A work in mice?"
+    assert read_follow_up("NEW") is None
+    assert read_follow_up("I can't tell what this refers to.") is None
+
+
+def test_a_long_follow_up_keeps_its_end():
+    question = "Does A " + "work in older patients and " * 40 + "harm the liver?"
+    assert read_follow_up(f"QUESTION: {question}") == question
+
+
+def test_the_earlier_answer_is_sent_without_its_citation_numbers():
+    text = follow_up_request("and in mice?", "Does A work?", "Yes [1][2].")
+    assert text == "Earlier question: Does A work?\nEarlier answer: Yes .\nNew question: and in mice?"
+    assert "did not answer" in follow_up_request("why?", "Does A work?", "")
+
+
+def test_a_follow_up_is_answered_as_a_full_question_with_the_papers_before():
+    g = _FollowUps("lactate polarization", replies=["Yes [S1]."])
+    resp = answer_question(AskRequest(question="and that?", previous=PREVIOUS), STORE, g)
+    assert g.questions == ["lactate polarization"] == [resp.question]
+    # B shares no word with the question, so its own search finds nothing here either.
+    assert g.contexts == [["A"]]
+    assert resp.papers_searched == 2
+
+
+def test_the_papers_before_are_searched_on_their_own():
+    asked = []
+
+    class _Spy(DemoStore):
+        def search_text(self, query, k, paper_ids=None):
+            asked.append((query, paper_ids))
+            return super().search_text(query, k, paper_ids)
+
+    store = _Spy(records=STORE.records)
+    answer_question(AskRequest(question="and that?", previous=PREVIOUS), store, _FollowUps("lactate"))
+    assert asked == [("lactate", None), ("lactate", ["B"])]
+    # The paper that the reader chose is the only one searched.
+    asked.clear()
+    answer_question(AskRequest(question="and that?", previous=PREVIOUS, paper_id="A"), store, _FollowUps("lactate"))
+    assert asked == [("lactate", ["A"])]
+    # A new question leaves the earlier papers alone.
+    asked.clear()
+    answer_question(AskRequest(question="lactate effects", previous=PREVIOUS), store, _FollowUps(None))
+    assert asked == [("lactate effects", None)]
+
+
+def test_a_question_is_taken_as_it_stands_when_reading_the_follow_up_fails():
+    g = _FollowUps(RuntimeError("throttled"))
+    resp = answer_question(AskRequest(question="lactate effects", previous=PREVIOUS), STORE, g)
+    assert resp.status == "answered" and resp.question == "lactate effects"
+
+
+def test_generators_that_cannot_read_follow_ups_say_so():
+    resp = answer_question(AskRequest(question="lactate effects", previous=PREVIOUS), STORE, _Planner())
+    assert resp.question is None
+
+
+def test_an_answer_survives_a_failed_paper_count():
+    class _NoCount(DemoStore):
+        def paper_count(self):
+            raise RuntimeError("database down")
+
+    resp = answer_question(AskRequest(question="lactate effects"), _NoCount(records=STORE.records), _Planner())
+    assert resp.status == "answered" and resp.papers_searched is None
+
+
+def test_bedrock_writes_a_follow_up_out_in_full(monkeypatch):
+    sent = []
+
+    class _Claude:
+        def invoke_model(self, modelId, body):
+            sent.append(json.loads(body))
+            reply = json.dumps({"content": [{"type": "text", "text": "QUESTION: Does A work in mice?"}]})
+            return {"body": type("B", (), {"read": lambda self: reply.encode()})()}
+
+    monkeypatch.setattr(gen, "_boto3_client", lambda region: _Claude())
+    g = gen.BedrockGenerator("anthropic.claude-haiku-4-5-20251001-v1:0", "us-east-1")
+    assert g.follow_up("and in mice?", PREVIOUS) == "Does A work in mice?"
+    assert "New question: and in mice?" in sent[0]["messages"][0]["content"][0]["text"]

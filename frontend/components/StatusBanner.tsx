@@ -1,3 +1,4 @@
+import { count } from "@/lib/sources";
 import type { AskResponse } from "@/lib/types";
 import styles from "./StatusBanner.module.css";
 
@@ -27,13 +28,15 @@ export function StatusBanner({
   }
   if (!response) return null;
   if (response.status === "refused") {
+    const searched = response.papers_searched;
     return (
       <div role="status" className={styles.banner}>
         <p className={styles.heading}>
           {scoped ? "This paper doesn't support an answer" : "The papers in this collection don't support an answer"}
         </p>
         <p>
-          Nothing relevant enough was found, so no answer was written. Try naming a specific gene, method,
+          {searched ? `Searched ${count(searched, "paper")}. ` : ""}Nothing relevant enough was found, so no
+          answer was written. Try naming a specific gene, method,
           disease or figure.
         </p>
       </div>

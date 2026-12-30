@@ -106,6 +106,9 @@ class AuroraVectorStore:
             params.append({"name": n, "value": {"stringValue": pid}})
         return f" AND paper_id IN ({', '.join(names)})"
 
+    def paper_count(self) -> int:
+        return self._execute(f"SELECT count(*) AS n FROM papers WHERE {PUBLIC_PAPERS_SQL}", [])[0]["n"]
+
     def _query_params(self, query: str, k: int):
         vec = self._embedder.embed([query])[0]
         return [

@@ -21,12 +21,13 @@ export function sourcePlace(c: Citation): string {
   return c.figure_label || c.section || (c.modality === "figure" ? "Figure" : "Passage");
 }
 
-function count(n: number, noun: string): string {
+export function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-// "2 passages and 1 figure from 2 papers"
-export function describeEvidence(citations: Citation[]): string {
+// "Searched 18 papers, used 2 (5 passages and 1 figure)", or without a number of papers
+// searched, "Based on 5 passages and 1 figure from 2 papers".
+export function describeEvidence(citations: Citation[], searched?: number | null): string {
   const figures = citations.filter((c) => c.modality === "figure").length;
   const passages = citations.length - figures;
   const papers = new Set(citations.map((c) => c.paper_id)).size;
@@ -34,5 +35,8 @@ export function describeEvidence(citations: Citation[]): string {
     passages > 0 ? count(passages, "passage") : null,
     figures > 0 ? count(figures, "figure") : null,
   ].filter(Boolean);
-  return `${parts.join(" and ")} from ${count(papers, "paper")}`;
+  const sources = parts.join(" and ");
+  return searched
+    ? `Searched ${count(searched, "paper")}, used ${papers} (${sources})`
+    : `Based on ${sources} from ${count(papers, "paper")}`;
 }

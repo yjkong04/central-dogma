@@ -26,8 +26,10 @@ import urllib.request
 from typing import Protocol
 
 from .citing import SOURCE_MARKER, without_markers
-from .planning import SEARCH_AGAIN, SPLIT_PROMPT, read_parts
-from .schemas import Citation, Modality
+from .planning import (
+    FOLLOW_UP_PROMPT, SEARCH_AGAIN, SPLIT_PROMPT, follow_up_request, read_follow_up, read_parts,
+)
+from .schemas import Citation, Modality, Previous
 
 _USER_AGENT = "central-dogma/0.1"
 
@@ -54,14 +56,15 @@ _SYSTEM = (
 
 
 class Generator(Protocol):
-    """Writes the answer. One that can also plan searches has a `split` method, and its
-    `generate` takes `may_search` (see api/planning.py and BedrockGenerator)."""
+    """Writes the answer. One that can also plan searches has `split` and `follow_up`
+    methods, and its `generate` takes `may_search` (see api/planning.py and BedrockGenerator)."""
 
     def generate(self, question: str, citations: list[Citation]) -> str: ...
 
 
 _MAX_ANSWER_TOKENS = 1024
 _MAX_SPLIT_TOKENS = 200
+_MAX_FOLLOW_UP_TOKENS = 1024  # room for a long question written out in full
 
 # At the start or end of the reply, or on a line of its own.
 _NO_ANSWER = re.compile(
@@ -264,6 +267,12 @@ class BedrockGenerator:
         resp = self._client.invoke_model(modelId=self._model_id, body=json.dumps(body))
         payload = json.loads(resp["body"].read())
         return "".join(b.get("text", "") for b in payload.get("content", [])).strip()
+
+    def follow_up(self, question: str, previous: Previous) -> str | None:
+        """A follow-up written out as a full question, or None if it stands on its own."""
+        text = follow_up_request(question, previous.question, previous.answer)
+        content = [{"type": "text", "text": text}]
+        return read_follow_up(self._reply(FOLLOW_UP_PROMPT, content, _MAX_FOLLOW_UP_TOKENS))
 
     def split(self, question: str) -> list[str]:
         """The parts of a question that asks about several things, else []."""

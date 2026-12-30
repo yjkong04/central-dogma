@@ -1,7 +1,7 @@
 """pgvector integration test.
 
-Skipped unless a database is reachable (so the default CI run without a DB
-stays green). To run it:
+CI runs it against the database in docker-compose.yml. Elsewhere it is skipped
+unless CENTRALDOGMA_TEST_DB=1. To run it locally:
 
     docker compose up -d db
     CENTRALDOGMA_TEST_DB=1 python -m pytest tests/test_pgvector.py
@@ -91,3 +91,55 @@ def test_paper_count_leaves_out_uploads(store_and_conn):
     counted = store_and_conn.paper_count()
     everything = store_and_conn._conn.execute("SELECT count(*) FROM papers").fetchone()[0]
     assert 1 <= counted < everything
+
+
+QUERY = "dose response viability assay"
+
+
+@pytest.fixture
+def crowded_store():
+    """250 passages and figures close to QUERY in paper NEAR, and 3 far from it in FAR.
+
+    They live in temporary tables with the real tables' columns and indexes, which
+    hide the real ones on this connection and disappear when it closes.
+    """
+    import numpy as np
+
+    from api.config import get_settings
+    from api.embeddings import build_embedder
+    from api.store import PgVectorStore
+
+    s = get_settings()
+    embedder = build_embedder("hashing", s.embedding_model, s.embedding_dim)
+    store = PgVectorStore(s.database_url, embedder)
+    conn = store._conn
+    query = embedder.embed([QUERY])[0]
+    noise = np.random.default_rng(0).normal(scale=0.01, size=(253, s.embedding_dim))
+    rows = [("NEAR", f"NEAR:{i}", query + noise[i]) for i in range(250)]
+    rows += [("FAR", f"FAR:{i}", noise[i] - query) for i in range(250, 253)]
+    for table, columns in (("text_chunks", "paper_id, chunk_id, embedding, content"),
+                           ("figures", "paper_id, figure_id, caption_embedding, caption")):
+        conn.execute(f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)")
+        with conn.cursor() as cur:
+            cur.executemany(f"INSERT INTO {table} ({columns}) VALUES (%s, %s, %s, 'x')", rows)
+    # Postgres skips the index on tables this small. A real corpus uses it.
+    conn.execute("SET enable_seqscan = off")
+    yield store
+    conn.close()
+
+
+def test_search_returns_no_more_than_asked(crowded_store):
+    for search in (crowded_store.search_text, crowded_store.search_figures):
+        assert len(search(QUERY, 5)) == 5
+        assert len(search(QUERY, 5, ["NEAR"])) == 5
+
+
+def test_search_returns_as_many_as_one_question_can_ask_for(crowded_store):
+    k = 120  # top_k_text goes up to 40, times retrieval_candidate_multiplier (3)
+    for search in (crowded_store.search_text, crowded_store.search_figures):
+        assert len(search(QUERY, k)) == k
+
+
+def test_chosen_paper_is_found_behind_closer_ones(crowded_store):
+    for search in (crowded_store.search_text, crowded_store.search_figures):
+        assert {h.record.source_id for h in search(QUERY, 5, ["FAR"])} == {"FAR:250", "FAR:251", "FAR:252"}

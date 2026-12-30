@@ -1,7 +1,7 @@
 """pgvector integration test.
 
-Skipped unless a database is reachable (so the default CI run without a DB
-stays green). To run it:
+CI runs it against the database in docker-compose.yml. Elsewhere it is skipped
+unless CENTRALDOGMA_TEST_DB=1. To run it locally:
 
     docker compose up -d db
     CENTRALDOGMA_TEST_DB=1 python -m pytest tests/test_pgvector.py

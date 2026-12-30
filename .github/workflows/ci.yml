@@ -50,7 +50,8 @@ jobs:
         run: python -m pytest -q
 
   # Builds the upload dispatcher as a deploy would, then loads it from the build
-  # alone, so a missing package or module fails here. It doesn't contact AWS.
+  # alone, so a missing top-level import fails here. Imports inside functions
+  # aren't checked. It doesn't contact AWS.
   dispatcher:
     name: dispatcher build
     runs-on: ubuntu-latest

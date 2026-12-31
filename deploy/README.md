@@ -22,31 +22,31 @@ Confirm you're pointed at the right account/region:
 aws sts get-caller-identity
 ```
 
-## 2. Enable Bedrock model access
+## 2. Check Bedrock model access
 
 The demo calls **Anthropic Claude Haiku 4.5** (generation) and **Amazon
-Titan Text Embeddings v2** (embeddings), both in **us-east-2**. Bedrock
-model access is opt-in per account/region and is not enabled by default.
+Titan Text Embeddings v2** (embeddings), both in **us-east-2**. AWS turns
+model access on by default, so there is nothing to request in each region.
 
-In the console: **Bedrock → Model access** (us-east-2) → request/enable
-access to:
+Claude Haiku 4.5 needs one thing first, once per AWS account or organization:
+Anthropic's use-case form. If you haven't sent it, open **Bedrock → Model
+catalog → Claude Haiku 4.5** in the console, open it in the playground and
+fill in the form.
 
-- `anthropic.claude-haiku-4-5-20251001-v1:0`
-- `amazon.titan-embed-text-v2:0`
+Sending a first message there also starts the account's subscription to the
+model. That needs a payment method and AWS Marketplace permissions
+(`aws-marketplace:Subscribe` and `aws-marketplace:ViewSubscriptions`), which
+the deployed Lambdas don't have. It can take up to 15 minutes, and calls can
+fail with an access-denied error until it's done. See
+[AWS's guide to model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html).
 
-Access is usually granted instantly. If either model shows anything other
-than "Access granted," wait a minute and refresh before deploying — the
-Lambda's IAM policy scopes `bedrock:InvokeModel` to exactly these two model
-ARNs, so a deploy will succeed but calls will fail with an access-denied
-error until this step is done.
+Note: generation calls the **cross-region inference profile**
+`us.anthropic.claude-haiku-4-5-20251001-v1:0`, not the bare model id, because
+Claude Haiku 4.5 requires it for on-demand use. It may answer from us-east-1,
+us-east-2 or us-west-2. The Lambda's IAM policy allows exactly this model and
+`amazon.titan-embed-text-v2:0`.
 
-Note: generation actually calls the **cross-region inference profile**
-`us.anthropic.claude-haiku-4-5-20251001-v1:0`, not the bare on-demand model
-id — Claude Haiku 4.5 requires it for on-demand invocation. Enabling model
-access for Claude Haiku 4.5 in the console (above) covers this; no separate
-opt-in is needed for the inference profile.
-
-## 3. Build and commit the demo corpus
+## 3. Build the demo corpus
 
 The demo answers questions over a small, pre-embedded corpus baked into the
 Lambda image (no vector DB — see `api/config.py` / `FileVectorStore`).
@@ -58,14 +58,9 @@ CENTRALDOGMA_EMBEDDER=bedrock CENTRALDOGMA_EMBEDDING_DIM=1024 \
   python -m scripts.build_demo_corpus
 ```
 
-This writes `api/data/demo_corpus.json`. Commit it — the Lambda container
-image is built from the repo, so the corpus needs to be in git before you
-`sam build`:
-
-```bash
-git add api/data/demo_corpus.json
-git commit -m "Add demo corpus for live deploy"
-```
+This writes `api/data/demo_corpus.json`. Leave it there: git ignores it, and
+`sam build` copies it into the Lambda image from your folder. A fresh clone
+doesn't have it, so run this step again before deploying from one.
 
 ## 4. Deploy the backend stack
 
@@ -76,7 +71,7 @@ sam deploy --guided
 ```
 
 `sam deploy --guided` walks you through stack name, region (use
-**us-east-2** to match the Bedrock model access from step 2), and confirms
+**us-east-2**, the region the app and scripts use by default), and confirms
 the IAM capabilities the template needs (it creates an execution role for
 the Lambda). It saves your answers to `deploy/samconfig.toml` for repeat
 deploys (`sam deploy` without `--guided` after the first run).
@@ -166,8 +161,19 @@ empty schema. Cut over to Aurora only after the schema is migrated and seeded:
 
 1. `sam deploy ...` (creates the cluster + secret; the function serves `StoreBackend=file`
    — the default — until you explicitly cut over below)
-2. `python -m scripts.db_migrate`            # create extension + tables + HNSW indexes
-3. `python -m scripts.seed_aurora`           # load the 18-paper demo corpus
+2. Point the scripts at the cluster, using two of the stack outputs from step 1. The other
+   two settings match how the demo corpus was embedded:
+
+   ```bash
+   export CENTRALDOGMA_AURORA_CLUSTER_ARN=<AuroraClusterArn>
+   export CENTRALDOGMA_AURORA_SECRET_ARN=<AuroraSecretArn>
+   export CENTRALDOGMA_EMBEDDER=bedrock CENTRALDOGMA_EMBEDDING_DIM=1024
+   python -m scripts.db_migrate     # create extension + tables + HNSW indexes
+   python -m scripts.seed_aurora    # load the 18-paper demo corpus
+   ```
+
+   If you signed in with `aws login`, run `pip install "botocore[crt]"` first.
+3. Run `unset CENTRALDOGMA_EMBEDDER CENTRALDOGMA_EMBEDDING_DIM`, so they don't affect local runs.
 4. `sam deploy --parameter-overrides StoreBackend=aurora`   # cut over the function
 5. Verify `/ask` returns a grounded answer.
 

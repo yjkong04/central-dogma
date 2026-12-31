@@ -317,7 +317,8 @@ Resources:
     UpdateReplacePolicy: Delete
     Properties:
       Engine: aurora-postgresql
-      EngineVersion: "16.9"
+      # Never set this lower than the running cluster, which AWS may have upgraded: that fails.
+      EngineVersion: "16.16"
       DatabaseName: centraldogma
       MasterUsername: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:username}}'
       MasterUserPassword: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:password}}'

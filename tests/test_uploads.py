@@ -48,6 +48,21 @@ def test_create_batch_pdf_uses_pdf_extension_and_pdf_limit(wired):
     assert wired.calls[0]["Conditions"][0][2] == 20 * 1_048_576
 
 
+def test_upload_link_goes_straight_to_the_buckets_region(wired, monkeypatch):
+    import truststore
+
+    # A corpus test leaves this on, and a boto3 client made after it can crash.
+    truststore.extract_from_ssl()
+    monkeypatch.undo()  # the real client; signing a link sends nothing
+    monkeypatch.setattr(up, "_s3_client", None)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "x")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "x")
+    monkeypatch.setenv("CENTRALDOGMA_AWS_REGION", "eu-west-1")
+    get_settings.cache_clear()
+    post = up._s3().generate_presigned_post(Bucket="cd-uploads", Key="uploads/a.pdf")
+    assert post["url"] == "https://cd-uploads.s3.eu-west-1.amazonaws.com/"
+
+
 def test_create_batch_raises_when_cap_reached(wired, monkeypatch):
     monkeypatch.setattr(up.status_store, "reserve_upload_slot", lambda day, cap, ttl_epoch: False)
     with pytest.raises(up.UploadCapReached):

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import boto3
+from botocore.config import Config
 
 from . import status_store
 from .config import get_settings
@@ -32,7 +33,10 @@ class BatchNotFound(Exception):
 def _s3():
     global _s3_client
     if _s3_client is None:
-        _s3_client = boto3.client("s3", region_name=get_settings().aws_region)
+        # Without this, upload links use the global S3 address. For a new bucket outside
+        # us-east-1, that can answer with a redirect at first, which can break an upload from a browser.
+        regional = Config(s3={"addressing_style": "virtual"})
+        _s3_client = boto3.client("s3", region_name=get_settings().aws_region, config=regional)
     return _s3_client
 
 

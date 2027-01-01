@@ -1,4 +1,4 @@
-fastapi==0.168.4
+fastapi==0.170.1
 uvicorn[standard]==0.58.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
@@ -11,4 +11,4 @@ truststore==0.10.5
 psycopg[binary]==3.3.11
 pgvector==0.5.1
 numpy==2.4.6
-boto3==1.45.8
+boto3==1.45.9

@@ -1,4 +1,4 @@
 # Only what worker/dispatcher.py needs. The Makefile installs these for its Lambda.
-boto3==1.45.8
+boto3==1.45.9
 pydantic==2.14.4
 pydantic-settings==2.16.4

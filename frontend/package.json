@@ -29,7 +29,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
-    "typescript": "^5",
+    "typescript": "^6",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^4.1.11"
   }
